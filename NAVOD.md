@@ -1,28 +1,18 @@
-# ReCaption – stručný návod
+# Titulky PS5 – instalace a první spuštění
 
-Aplikace pro Android TV, boxy, Chromecast a projektory. Sama se po domácí síti připojí
-k PlayStationu 5, přečte anglické titulky hry, přeloží je (offline, zdarma) a ukáže je
-v černém pruhu přes obraz. Hra jde do televize dál kabelem HDMI.
+1. [Připrav PS5](docs/ps5.md) a zapni Remote Play pro druhý účet.
+2. [Stáhni a nastav program pro Windows](docs/pc.md). Počítač čte a překládá titulky a posílá je do TV.
+3. Na Android TV otevři Downloader, zadej adresu níže a zvol **Go**. Stejné APK můžeš přenést i přes USB.
 
-**Nejrychlejší start:** https://recaption.pages.dev/ – po výběru TV a toho, na čem se nastavuje (počítač,
-Android, iPhone, jen ovladač), stránka ukáže jen potřebné kroky.
+   https://github.com/zaoo-star/titulky-ps5/releases/download/latest/TitulkyPS5.apk
 
-## 1. APK
-Ke stažení `ReCaption.apk`:
-https://recaption.pages.dev/d/latest/ReCaption.apk
+4. Dokonči [nastavení Android TV](docs/android-tv.md). Pro jiný systém použij [návod pro LG](docs/lg.md) nebo [návod pro Samsung](docs/samsung.md).
+5. Spusť překlad a na televizi přepni na HDMI vstup s PS5.
 
-## 2. Instalace
-Nejjednodušší je aplikace **Downloader** (od AFTVnews, zdarma v Google Play v televizi) – nic se
-neposílá z telefonu:
-1. V televizi nainstalovat z Google Play **Downloader** a otevřít ho (přístup k souborům → Povolit).
-2. Do řádku pro adresu napsat kód **8438934** a zvolit **Go** – ReCaption se stáhne. (Záloha: adresa
-   `recaption.pages.dev/tv`.)
-3. Povolit Downloaderu instalaci: na Google TV v okně, které se ukáže, **Nastavení** → Downloader →
-   Povoleno; na starší Android TV Nastavení → Aplikace → Zabezpečení a omezení → Neznámé zdroje.
-4. Zvolit **Instalovat** a pak **Otevřít**. Stažený soubor pak Downloader nabídne smazat.
+## Další režimy a podrobná nápověda
 
-Podrobný postup i pro různé značky televizí: [pomoc/android-tv.md](pomoc/android-tv.md#instalace).
-Jinak jde APK nahrát i z USB flash disku správcem souborů, nebo z ReCaptionu v telefonu s Androidem (níž).
+[Současná příručka](docs/index.md) obsahuje také postup pro telefon a Xbox.
+Následující podrobný návod pochází z ReCaptionu a popisuje starší režim, kdy obraz čte přímo Android.
 
 Když aplikace nejde nainstalovat nebo aktualizovat:
 1. Objeví-li se okno Play Protect, zvolit „Další podrobnosti“ → „Přesto nainstalovat“.
@@ -181,7 +171,7 @@ a nikdy do ReCaptionu. Podle toho, na čem ReCaption běží:
 | telefon s Androidem (pomocník, čtečka pro TV LG / Samsung) | 🔵 | přímo v ReCaptionu v telefonu (stránka Sony, vždy načisto) |
 | iPhone (jen stránka z TV) | 🔵 | Safari: stránka Sony, pak zkopírovat adresu „redirect“ |
 | PC – Čtečka pro TV | 🔵 | telefon přes čtvereček z okna PC, nebo prohlížeč PC |
-| PC – Hraji na PC (chiaki-ng) | 🟢 | telefon nebo prohlížeč PC; druhý účet tu není potřeba ([pomoc/pc.md](pomoc/pc.md#ucet)) |
+| PC – Hraji na PC (chiaki-ng) | 🟢 | telefon nebo prohlížeč PC; druhý účet tu není potřeba ([docs/pc.md](docs/pc.md#ucet)) |
 
 **🔵 uživatel musí být na PS5.** Účet založený na webu je potřeba na PS5 ještě přidat: ikona profilu → Přepnout
 uživatele → **Přidat uživatele** a přihlásit se 🔵 účtem (ne jako host). Bez toho se na něj v kroku 5 nedá přepnout.
@@ -198,7 +188,7 @@ a pod ním malý podtitul „Spárování · 3 z 6“, na stránce Konzole pruh 
 2. **Najít PlayStation.** Aplikace ho v síti najde sama. Když ne, zadat adresu ručně
    (PS5 → Nastavení → Síť → Stav připojení → Adresa IPv4).
 3. **🔵 Účet pro ReCaption.** Nahoře je legenda obou značek (🔵 / 🟢). Druhý účet PlayStation, na kterém se nehraje. Ještě není? Založí se zdarma –
-   návod je pod tlačítky (čtvereček, v telefonu tlačítko; stránka [pomoc/ps5.md](pomoc/ps5.md)).
+   návod je pod tlačítky (čtvereček, v telefonu tlačítko; stránka [docs/ps5.md](docs/ps5.md)).
    - Když už je účet uložený (i po „Zrušit spárování“), ukáže se **Použít účet 🔵 JMÉNO** a **Přihlásit jiný účet**.
    - Když jsou účty uložené v ReCaptionu v telefonu, nabídnou se se jmény.
 4. **Přihlásit se 🔵 účtem pro ReCaption** (telefon), ne 🟢 herním. V telefonu otevřít fotoaparát, namířit ho na čtvereček v televizi
@@ -348,7 +338,7 @@ Stav spojení na stránce Domů funguje stejně jako u PlayStationu.
 ## 8. Televize LG a Samsung
 Televize LG a Samsung si obraz hry samy nepřečtou. ReCaption v nich jen ukazuje hru s pruhem
 a číst a překládat musí telefon nebo box s Androidem ve stejné domácí síti (zkušebně i počítač
-s Windows – https://recaption.pages.dev/pc.html). Typ televize se
+s Windows – [návod pro Windows](docs/pc.md)). Typ televize se
 volí v průvodci (krok Televize) a mění v ⚙ Nastavení → Typ televize nebo OK na souhrnném řádku
 na stránce Domů: Android TV (pruh ukazuje toto zařízení, jako dřív), LG (webOS) nebo Samsung
 (Tizen). V telefonu (Přihlášení pro TV) jsou tlačítka „Použít telefon pro TV LG“ a „Použít telefon pro TV Samsung“. Souhrnný řádek
@@ -404,8 +394,8 @@ je i na stránce nahrání do TV u dnů režimu): ReCaption pak režim jednou de
 aplikace a během překladu, klíčem relace z posledního nahrání do TV. Potřebuje internet; když se prodloužení nepovede,
 ukáže to řádek dnů režimu („prodloužení se nepovedlo“) a zkusí to znovu za pár hodin.
 
-Jiné cesty: z počítače programem webOS Dev Manager (soubor `receiver.ipk` z ReCaption.apk, postup na
-https://recaption.pages.dev/lg.html#pocitac), nástrojem LG `ares` (postup ve `webos/CTI-ME.md`),
+Jiné cesty: z počítače programem webOS Dev Manager (soubor `receiver.ipk` z TitulkyPS5.apk, postup na
+[návod pro LG](docs/lg.md)), nástrojem LG `ares` (postup ve `webos/CTI-ME.md`),
 nebo z obchodu LG, až tam ReCaption bude.
 
 ### Televize Samsung
@@ -430,7 +420,7 @@ se odškrtávají samy, kde to jde (jinak tlačítkem Hotovo):
 
 Bez telefonu s Androidem: rozbalovací řádek „Bez telefonu s Androidem: počítač“ uloží soubor
 s aplikací (.wgt, nepodepsaný) a vede na Tizen Studio v počítači. Odkazy jsou na stránce
-https://recaption.pages.dev/samsung.html.
+[návod pro Samsung](docs/samsung.md).
 
 Podrobnosti a důvody jsou v `tizen/CTI-ME.md`.
 

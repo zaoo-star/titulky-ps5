@@ -13,30 +13,22 @@ Licence: AGPL-3.0 jako ReCaption (soubor `LICENSE`). Zdrojový kód každé vyda
 
 **Stažení:** https://github.com/zaoo-star/titulky-ps5/releases/download/latest/TitulkyPS5.apk
 
----
+[Instalace krok za krokem](NAVOD.md)
 
-Původní README ReCaptionu:
+V hlavním režimu se počítač s Windows připojí k PS5 přes Remote Play druhým účtem,
+přečte a přeloží titulky a pošle je do televize. Obraz hry jde dál přes HDMI.
 
-# ReCaption
-
-**Nejnovější APK ke stažení:** https://github.com/adusa89/ReCaption/releases/download/latest/ReCaption.apk  
-Číslo verze je vidět v aplikaci v sekci Nápověda.  
-**Pomoc krok za krokem (i pro iPhone):** [pomoc](pomoc/README.md) – první instalace do Android TV, televize LG, PS5, telefon.
-
-Aplikace pro Android TV: sama se po domácí síti připojí k PlayStationu 5 (nebo přes vzdálené hraní k Xboxu), přečte anglické
-titulky hry a v reálném čase je ukáže přeložené (čeština, slovenština a dalších 7 jazyků)
-v černém pruhu přes obraz. Hra jde do televize dál kabelem HDMI. Překlad je offline a zdarma.
+## Zdrojový kód a testování
 
 - `app/src/main/java/cz/recaption/core` – logika bez Androidu (čtení jen titulků, stabilizace, oblasti, slovník, paměť překladů, texty), pokrytá testy
 - `app/src/main/java/cz/recaption` – Android část (spojení s PlayStationem, dekódování videa, ML Kit OCR, offline překlad, překryv, obrazovky)
 - `app/src/main/java/com/metallic/chiaki/lib`, `app/src/main/cpp`, `third_party/chiaki-ng` – spojení s PlayStationem (knihovna chiaki-ng, AGPL-3.0; naše úpravy jsou popsané v hlavičkách souborů)
 - `app/src/test` – unit testy včetně simulace hraní
-- `.github/workflows/build.yml`, `ci/emulator-test.sh` – sestavení APK a automatická zkouška v emulátoru Android TV (Android 9, 11, 13, 14); APK se vydá až po úspěšné zkoušce
+- [Sestavení Android aplikace](.github/workflows/build.yml) spouští jednotkové testy, sestaví APK a kontroluje balíček, nativní knihovny a podpisy. Z větve `main` pak publikuje vydání. Tento postup nespouští emulátor Android TV.
 - `webos` – ReCaption pro televize LG: televize ukazuje hru s pruhem, titulky jí posílá ReCaption na Androidu; přehled je ve `webos/CTI-ME.md`
 - `tizen` – totéž pro televize Samsung (společný kód s LG, nepodepsaný balíček .wgt v APK); přehled je v `tizen/CTI-ME.md`
-- `pc` – zkušební čtečka pro počítač s Windows (ladění čtení a překladu)
+- `pc` – program pro Windows pro čtení, překlad a odesílání titulků do TV
 
-Návod: NAVOD.md
 
 ## Licence a převzatý kód
 
