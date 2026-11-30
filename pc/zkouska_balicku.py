@@ -63,4 +63,14 @@ if preklad[0] != "OK" or len(preklad) < 2 or not preklad[1].strip():
 if zaznam:
     time.sleep(1.5)      # snímek záznamu se ukládá v pozadí
 p.stdin.close()
+if p.wait(timeout=15) != 0:
+    sys.exit(1)
+
+# Skutečná PC čtečka posílá dialog do samostatného procesu bez OCR.
+samostatny = subprocess.run(
+    [python, cteni, "--model", model, "--jazyk", "cs", "--jen-preklad"],
+    input="PRELOZ\t" + VETA + "\n", capture_output=True, text=True, encoding="utf-8", timeout=120,
+)
+if samostatny.returncode or samostatny.stdout.splitlines() != ["PRIPRAVENO", "OK\t" + preklad[1]]:
+    sys.exit("CHYBA: samostatný překladač: " + samostatny.stdout + samostatny.stderr)
 print("OK")

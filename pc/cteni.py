@@ -698,10 +698,16 @@ def rozbor(ocr):
             ven("CHYBA", repr(e).replace("\t", " ").replace("\n", " ")[:200])
 
 
+def odpovez_prekladem(prekladac, text):
+    ven("OK", prekladac.preloz(text).replace("\t", " ").replace("\n", " "))
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--model", default="", help="složka rozbaleného překladového modelu Argos")
     p.add_argument("--rozbor", action="store_true", help="jen čtení uložených snímků (příkaz SOUBOR), bez překladu a okna")
+    p.add_argument("--jen-cteni", action="store_true", help="čtení obrazu bez načítání překladového modelu")
+    p.add_argument("--jen-preklad", action="store_true", help="samostatný překladač titulků bez OCR a okna")
     p.add_argument("--okna", action="store_true", help="(Mac) vypsat okna na obrazovce a skončit")
     p.add_argument("--jazyk", default="cs")
     p.add_argument("--okno", default="", help="část titulku okna s obrazem hry; bez toho běží ukázka")
@@ -720,6 +726,23 @@ def main():
             print("%d\tpid:%d\t%s\t%d×%d" % (o[0], o[1], o[2], o[5], o[6]))
         return
 
+    if a.jen_preklad:
+        if not a.model:
+            p.error("chybí --model")
+        prekladac = Prekladac(a.model, a.jazyk)
+        prekladac.preloz("Hello.")
+        ven("PRIPRAVENO")
+        for radek in sys.stdin:
+            prikaz, _, text = radek.rstrip("\n").partition("\t")
+            try:
+                if prikaz == "PRELOZ":
+                    odpovez_prekladem(prekladac, text)
+                else:
+                    ven("CHYBA", "neznámý příkaz")
+            except Exception as e:
+                ven("CHYBA", repr(e).replace("\t", " ").replace("\n", " ")[:200])
+        return
+
     from rapidocr_onnxruntime import RapidOCR
     # delší strana nejvýš 1280 bodů: čtení pásu s titulky pak trvá asi pětinu sekundy
     if a.vedlejsi:
@@ -735,11 +758,12 @@ def main():
         return
     if not a.model:
         p.error("chybí --model")
-    prekladac = Prekladac(a.model, a.jazyk)
+    prekladac = None if a.jen_cteni else Prekladac(a.model, a.jazyk)
+    if prekladac is not None:
+        prekladac.preloz("Hello.")
     zdroj = okno_hry(a.okno) if a.okno else Ukazka()
     zaznamnik = Zaznamnik(a.zaznam, a.zaznam_s) if a.zaznam else None
     ocr(np.zeros((120, 640, 3), dtype=np.uint8), use_cls=False)      # první čtení trvá déle – ať to není až ve hře
-    prekladac.preloz("Hello.")
     ven("PRIPRAVENO")
 
     minule = None
@@ -821,7 +845,10 @@ def main():
                 for r in radky:
                     ven(*r)
             elif cast[0] == "PRELOZ":
-                ven("OK", prekladac.preloz(cast[1] if len(cast) > 1 else "").replace("\t", " ").replace("\n", " "))
+                if prekladac is None:
+                    ven("CHYBA", "pomocník jen pro čtení")
+                else:
+                    odpovez_prekladem(prekladac, cast[1] if len(cast) > 1 else "")
             elif cast[0] == "CTI":
                 vynutit = len(cast) > 1 and cast[1] == "1"
                 if isinstance(zdroj, Ukazka):
