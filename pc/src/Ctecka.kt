@@ -422,6 +422,7 @@ class Ctecka(
         // text v místě, kde hra ukazuje telefon: od kdy tam je a jaký (titulkem až po kontrole, že telefon zavřený není)
         var sporneOd = 0L
         var sporneText = ""
+        var cekaNaTelefon = false
         var lastError = ""
         var lastTvs = -1
         // každý mluvčí má svou barvu jména; postavy z profilu hry jako ve hře (např. jedna postava žlutě, druhá tyrkysově)
@@ -674,7 +675,7 @@ class Ctecka(
                 continue
             }
             val demoText = if (demo) DemoGame.subtitleAt(now - start) else null
-            val r = helper.read(force = !tracker.isSettled && dialog.text == null, demoText = demoText)
+            val r = helper.read(force = cekaNaTelefon || !tracker.isSettled, demoText = demoText)
             cteniPriTelefonu = System.currentTimeMillis()
             // menu hry otevřené → jeho překlad vedle menu, titulky se nečtou
             if (r !is Helper.Read.Error && menu(now)) {
@@ -707,12 +708,14 @@ class Ctecka(
                     val vMiste = if (telefon == null || pb != null || r.w <= 0 || r.h <= 0) emptyList() else radky0.filter { l ->
                         telefon.vMisteTelefonu(r.w, r.h, (r.x0 + (l.left + l.right) / 2f) / r.w, (r.y0 + (l.top + l.bottom) / 2f) / r.h)
                     }
+                    cekaNaTelefon = false
                     val radky = if (vMiste.isEmpty()) { sporneOd = 0L; sporneText = ""; radky0 } else {
                         val t = vMiste.joinToString(" ") { it.text }
                         if (sporneOd == 0L || !TextLogic.similar(t, sporneText)) { sporneOd = now; sporneText = t }
                         when (telefon?.zavrenoPo(sporneOd)) {
                             true -> radky0
-                            else -> radky0 - vMiste.toSet()
+                            false -> radky0 - vMiste.toSet()
+                            null -> { cekaNaTelefon = true; radky0 - vMiste.toSet() }
                         }
                     }
                     if (lastError.isNotEmpty()) { lastError = ""; hlas("obraz je zpět (${r.w}×${r.h})") }
@@ -748,7 +751,6 @@ class Ctecka(
                         )
                         spotLR = (r.x0 + picked.left).toFloat() / r.w to (r.x0 + picked.right).toFloat() / r.w
                     }
-                    if (dialog.text?.let { !TextLogic.similar(it, picked.text) } == true) dialog.zrus()
                     if (picked.text.isEmpty() || !TextLogic.looksForeign(picked.text)) {
                         if (picked.text.isEmpty() || !TextLogic.similar(picked.text, steadyText)) { steadyText = picked.text; steadySince = now }
                         // volby odpovědí smí stát déle – hráč se rozhoduje
@@ -770,10 +772,17 @@ class Ctecka(
                                     }
                                 }
                             }
-                            SubtitleTracker.Action.Hide -> hideAt = now + HOLD_MS
-                            SubtitleTracker.Action.None ->
+                            SubtitleTracker.Action.Hide -> {
+                                dialog.zrus()
+                                hideAt = now + HOLD_MS
+                            }
+                            SubtitleTracker.Action.None -> {
+                                // Až ustálený návrat k prázdnému nebo dříve ukázanému textu ruší překlad.
+                                // Dva překrývající se titulky a jeden výpadek OCR nejsou nová replika.
+                                if (tracker.isSettled && !cekaNaTelefon) dialog.zrus()
                                 // na obrazovce je už jiný titulek → starý překlad hned schovej
                                 if (tracker.isChanging && picked.text.isNotEmpty() && shown) { hideAt = 0; hide() }
+                            }
                         }
                     }
                 }
