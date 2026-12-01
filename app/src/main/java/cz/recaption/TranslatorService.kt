@@ -1630,7 +1630,7 @@ class TranslatorService : Service() {
         // nové místo překladu: dosavadní posun se přepočte, ať nic neskočí (překlad pak dojede plynule); panel na druhé
         // straně telefonu se položí rovnou
         val old = phoneBase
-        val isList = !read.card && read.names.count { it != null } >= cz.recaption.core.PhoneScreen.LIST_MIN
+        val isList = cz.recaption.core.PhoneScreen.conversationList(read)
         // panel na volné straně (od 1.00): místo z [PhoneFreeSide]; null = telefon přes střed → panel vedle jako dřív
         val freeBox = if (phoneFree) phoneFreeSide.place(floatArrayOf(read.left, read.top, read.right, read.bottom)) else null
         val oldFree = phoneFreeBase

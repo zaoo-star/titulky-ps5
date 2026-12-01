@@ -22,6 +22,13 @@ class Nastaveni(private val soubor: File = File(Nastroje.slozka, "aplikace.prope
     private fun cislo(k: String, d: Int) = p.getProperty(k)?.toIntOrNull() ?: d
     private fun nastav(k: String, v: Any) { p.setProperty(k, v.toString()); uloz() }
 
+    /** Odhlášení: zapomene uložené účty PS5 (čtečky i herní), čí bylo které spárování a vybrané konzole. */
+    fun zapomenUcty() {
+        listOf("ucetCteckaId", "ucetCteckaJmeno", "ucetId", "ucetJmeno", "konzole", "konzoleCtecka").forEach { p.remove(it) }
+        p.stringPropertyNames().filter { it.startsWith("parovaniUcet.") }.forEach { p.remove(it) }
+        uloz()
+    }
+
     /** Část titulku okna s hrou. */
     var okno: String get() = text("okno", "chiaki"); set(v) = nastav("okno", v)
     /**

@@ -194,7 +194,9 @@ internal class TelefonPc(
             if (shown && read0 != null && base != null && !read0.card && !base.card) {
                 val (dx, dy) = PhoneMotion.delta(base, read0)
                 if (kotlin.math.abs(dx) > 0.02f || kotlin.math.abs(dy) > 0.02f) {
-                    zprava(read0, shownTexts, shownTitle, pismo, pozadi)?.let { send(it) }
+                    // strany (podle barev) z ukázaného čtení – read0 je má jen podle polohy
+                    val r = if (base.sides.size == read0.sides.size) read0.copy(sides = base.sides) else read0
+                    zprava(r, shownTexts, shownTitle, pismo, pozadi)?.let { send(it) }
                     shownBase = read0
                 }
             }
@@ -204,16 +206,19 @@ internal class TelefonPc(
             if (shown) { shown = false; shownBase = null; send(TvSender.PHONE_HIDE); log("TELEFON schovan (nic)") }
             return
         }
-        // seznam konverzací se nepřekládá, jen otevřená konverzace (přání majitele 25. 11. 2026)
-        if (seznam(read0)) {
+        // vlastní zprávy (modrá bublina) vpravo, příchozí vlevo – podle barvy pozadí odstavce jako v aplikaci (`withPhoneColors`)
+        val barvy = if (read0.card || read0.feed) read0 else try {
+            S.withBubbleColors(read0, read0.boxes.map { b -> b?.let { helper.pixely(it)?.let { px -> S.blueness(px) } } })
+        } catch (_: Exception) { read0 }
+        // seznam konverzací se nepřekládá, jen otevřená konverzace (přání majitele 25. 11. 2026); až podle barev – skupinová
+        // konverzace má nad příchozími zprávami jména a vypadala jako seznam (záznam 26. 11. 2026 21:46: první čtení „seznam“,
+        // druhé stejné čtení přeložené → překlad o 4–9 s později)
+        if (seznam(barvy)) {
             if (shown) { shown = false; shownBase = null; send(TvSender.PHONE_HIDE) }
             log("TELEFON seznam zpráv – nepřekládá se")
             return
         }
-        // vlastní zprávy (modrá bublina) vpravo, příchozí vlevo – podle barvy pozadí odstavce jako v aplikaci (`withPhoneColors`)
-        val read = (if (read0.card || read0.feed) read0 else try {
-            S.withBubbleColors(read0, read0.boxes.map { b -> b?.let { helper.pixely(it)?.let { px -> S.blueness(px) } } })
-        } catch (_: Exception) { read0 }).let { stranyPodlePolohy(it) }.let { bezUseknute(it) }
+        val read = barvy.let { stranyPodlePolohy(it) }.let { bezUseknute(it) }
         if (read.paragraphs.isEmpty()) return
         val prekladOd = System.currentTimeMillis()
         pripravPreklady(read)
@@ -249,7 +254,7 @@ internal class TelefonPc(
     }
 
     /** Seznam konverzací (řádky se jmény kontaktů), ne otevřená konverzace. */
-    private fun seznam(read: PhoneRead) = !read.card && read.names.count { it != null } >= PhoneScreen.LIST_MIN
+    private fun seznam(read: PhoneRead) = PhoneScreen.conversationList(read)
 
     private fun zprava(read: PhoneRead, texts: List<String>, title: String?, pismo: Int, pozadi: Int): String? {
         if (seznam(read)) return null

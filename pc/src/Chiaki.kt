@@ -401,6 +401,25 @@ object Chiaki {
         return n
     }
 
+    /**
+     * Zapomene spárované konzole profilu [profil] (null = výchozí profil chiaki-ng, hraní na PC) – Nastavení → Odhlásit
+     * (majitel 26. 11. 2026: „Dá se v nastavení na PC odhlásit?“). Jen Windows; vrací počet smazaných konzolí.
+     */
+    fun zapomen(profil: String? = null): Int {
+        if (!Os.windows) return 0
+        val hk = WinReg.HKEY_CURRENT_USER
+        val pole = "${reg(profil)}\\registered_hosts"
+        if (!Advapi32Util.registryKeyExists(hk, pole)) return 0
+        var n = 0
+        fun smaz(k: String) {
+            Advapi32Util.registryGetKeys(hk, k).forEach { smaz("$k\\$it") }
+            Advapi32Util.registryDeleteKey(hk, k)
+        }
+        Advapi32Util.registryGetKeys(hk, pole).forEach { i -> smaz("$pole\\$i"); n++ }
+        smaz(pole)
+        return n
+    }
+
     /** Text tak, jak ho zapisuje Qt (začátek „@“ se zdvojí). */
     internal fun qtText(s: String) = if (s.startsWith("@")) "@$s" else s
     private fun qtZpet(s: String) = if (s.startsWith("@@")) s.substring(1) else s

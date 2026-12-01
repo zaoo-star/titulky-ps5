@@ -1,5 +1,6 @@
 package cz.recaption.pc
 
+import cz.recaption.core.RemotePlay
 import cz.recaption.core.Deepl
 import cz.recaption.core.BuiltinPhrases
 import cz.recaption.core.GameMenu
@@ -709,7 +710,7 @@ class Ctecka(
                         telefon.vMisteTelefonu(r.w, r.h, (r.x0 + (l.left + l.right) / 2f) / r.w, (r.y0 + (l.top + l.bottom) / 2f) / r.h)
                     }
                     cekaNaTelefon = false
-                    val radky = if (vMiste.isEmpty()) { sporneOd = 0L; sporneText = ""; radky0 } else {
+                    val radky = (if (vMiste.isEmpty()) { sporneOd = 0L; sporneText = ""; radky0 } else {
                         val t = vMiste.joinToString(" ") { it.text }
                         if (sporneOd == 0L || !TextLogic.similar(t, sporneText)) { sporneOd = now; sporneText = t }
                         when (telefon?.zavrenoPo(sporneOd)) {
@@ -717,7 +718,7 @@ class Ctecka(
                             false -> radky0 - vMiste.toSet()
                             null -> { cekaNaTelefon = true; radky0 - vMiste.toSet() }
                         }
-                    }
+                    }).filterNot { RemotePlay.clientHint(it.text) }     // nápověda chiaki-ng („Press Ctrl+O…“) není titulek
                     if (lastError.isNotEmpty()) { lastError = ""; hlas("obraz je zpět (${r.w}×${r.h})") }
                     stav = stav.copy(faze = Stav.Faze.BEZI, chyba = "", ms = r.ms)
                     // Stejné hranice jako v aplikaci pro Android TV (TranslatorService.process).

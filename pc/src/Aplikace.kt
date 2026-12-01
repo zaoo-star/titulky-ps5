@@ -757,6 +757,13 @@ private class Aplikace {
             exe == null -> rPs5.nastav(B.MUTED, "")
             konzole == null -> rPs5.nastav(B.WARN, "PS5 · nespárováno", "Spárovat") { sparovat() }
             herni -> rPs5.nastav(B.WARN, "PS5 · spárováno herním účtem", "Spárovat znovu") { sparovat() }
+            // PS5 odmítla spojení (např. 0x80108b12 – na PS5 nezapnutý Remote Play): co s tím
+            t?.duvod != null && faze != CteckaTv.Faze.BEZI -> t.duvod!!.let { d ->
+                rPs5.nastav(B.WARN, d.text, "Co dělat") {
+                    javax.swing.JOptionPane.showMessageDialog(okno, d.help + "\n\n(kód 0x" + d.code.toString(16) + ")", "Titulky PS5",
+                        javax.swing.JOptionPane.PLAIN_MESSAGE)
+                }
+            }
             tBezi -> when (faze) {
                 CteckaTv.Faze.BEZI -> rPs5.nastav(B.OK, "PS5 · ${konzole.jmeno} · připojeno")
                 CteckaTv.Faze.KLID -> rPs5.nastav(B.WARN, "PS5 · ${konzole.jmeno} · v klidovém režimu")
@@ -864,6 +871,28 @@ private class Aplikace {
             ps5 = null
             hledatPs5()
         }
+    }
+
+    /** Nastavení → Odhlásit: zapomene účty PS5 a spárované konzole (čtečky pro TV i hraní na PC), po potvrzení. */
+    private fun odhlasit() {
+        val volba = javax.swing.JOptionPane.showConfirmDialog(okno,
+            "Odhlásit účet a zapomenout spárovanou PS5?\n\n" +
+                "Smaže se uložený účet PS5 a spárování PS5 v Titulky PS5 (pro TV i pro hraní na PC, i v chiaki-ng).\n" +
+                "Aplikace v TV si své spárování nechá – po spuštění překladu z TV ho počítači zase předá.\n" +
+                "Pro nové spárování pak dej Spárovat PS5.",
+            "Titulky PS5", javax.swing.JOptionPane.OK_CANCEL_OPTION, javax.swing.JOptionPane.WARNING_MESSAGE)
+        if (volba != javax.swing.JOptionPane.OK_OPTION) return
+        if (vlakno?.isAlive == true || chiaki?.isAlive == true || krok != null || cteckaBezi()) zastavit()
+        val n = runCatching { Chiaki.zapomen(Chiaki.PROFIL_CTECKY) + Chiaki.zapomen(null) }
+            .onFailure { zapis("Odhlášení: spárování se nepodařilo smazat (${it.javaClass.simpleName})") }.getOrDefault(0)
+        nast.zapomenUcty()
+        konzoleSeznam = emptyList()
+        ps5 = null
+        ps5Hledano = false
+        cteckaTv = null
+        zapis("Odhlášeno · zapomenuto spárování PS5 ($n)")
+        radky.forEach { it.obnov() }
+        obnovDomu()
     }
 
     private fun selhalo(proc: String) {
@@ -1135,7 +1164,7 @@ private class Aplikace {
                 CteckaTv.Faze.BEZI -> if (chiakiMinim) "pozor" to "chiaki-ng · minimalizované" else "ok" to "${k.jmeno} · připojeno"
                 CteckaTv.Faze.KLID -> "pozor" to "${k.jmeno} · v klidovém režimu"
                 CteckaTv.Faze.NENALEZENA -> "pozor" to "${k.jmeno} · nenalezena"
-                CteckaTv.Faze.CHYBA -> "pozor" to "${k.jmeno} · spojení selhalo"
+                CteckaTv.Faze.CHYBA -> "pozor" to (t.duvod?.text ?: "${k.jmeno} · spojení selhalo")
                 CteckaTv.Faze.PRIPOJOVANI -> "info" to "${k.jmeno} · připojování"
                 else -> "info" to "${k.jmeno} · hledání"
             }
@@ -1221,6 +1250,7 @@ private class Aplikace {
                 }
             }.also { radky += it })
             add(Radek("Spárovat PS5", { "" }) { sparovat() }.also { radky += it })
+            if (Os.windows) add(Radek("Odhlásit a zapomenout PS5", { "" }) { odhlasit() }.also { radky += it })
             add(Radek("chiaki-ng", { if (stahovani != null) "stahování" else if (Chiaki.exe() != null) "připraveno" else "chybí" }) {
                 if (Chiaki.exe() == null) stahnoutChiaki() else Chiaki.exe()?.parentFile?.let { runCatching { java.awt.Desktop.getDesktop().open(it) } }
             }.also { radky += it })

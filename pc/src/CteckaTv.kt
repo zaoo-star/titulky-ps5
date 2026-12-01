@@ -28,6 +28,8 @@ class CteckaTv(
     @Volatile var faze = Faze.HLEDANI
         private set(v) { if (field != v) { field = v; zmena() } }
     @Volatile var chyba = ""
+    /** Proč PS5 poslední spojení odmítla (kód z výstupu chiaki-ng), null = nic / spojení běží. */
+    @Volatile var duvod: cz.recaption.core.RemotePlay.Reason? = null
         private set
     /** Okno chiaki-ng právě připojeného (null = nepřipojeno). */
     @Volatile var okno: OknoHry? = null
@@ -94,6 +96,7 @@ class CteckaTv(
                     oknoNazev = "pid:${p.pid()}"
                     ctecka()?.okno(oknoNazev)
                     faze = Faze.BEZI
+                    duvod = null
                 }
                 p.waitFor()
                 okno = null
@@ -104,10 +107,22 @@ class CteckaTv(
                 if (konec) break
                 val s = (System.currentTimeMillis() - zacatek) / 1000
                 log("chiaki-ng skončil po $s s")
-                runCatching { File(Nastroje.slozka, "chiaki-vystup.txt").readLines().takeLast(5).forEach { log("chiaki-ng: $it") } }
+                val vystup = runCatching { File(Nastroje.slozka, "chiaki-vystup.txt").readLines() }.getOrDefault(emptyList())
+                vystup.takeLast(5).forEach { log("chiaki-ng: $it") }
+                // PS5 spojení odmítla s kódem (0x80108bXX) – srozumitelně a u trvalých důvodů bez dalších marných pokusů
+                val d = cz.recaption.core.RemotePlay.reason(vystup.takeLast(80))
+                duvod = d
+                if (d != null) {
+                    log("${d.text} (0x${d.code.toString(16)}) · ${d.help}")
+                    if (d.permanent) {
+                        chyba = d.text
+                        faze = Faze.CHYBA
+                        return
+                    }
+                }
                 if (s < 60) kratkych++ else kratkych = 0
                 if (kratkych >= 4) {
-                    chyba = "chiaki-ng · spojení s PS5 se nepovedlo"
+                    chyba = d?.text ?: "chiaki-ng · spojení s PS5 se nepovedlo"
                     faze = Faze.CHYBA
                     log("Spojení s PS5 4× za sebou skončilo do minuty · další pokusy zastaveny")
                     return

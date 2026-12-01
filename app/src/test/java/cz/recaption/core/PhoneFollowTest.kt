@@ -132,6 +132,33 @@ class PhoneFollowTest {
         assertEquals("", r.paragraphs[2])
     }
 
+    @Test fun groupChatWithSenderNamesIsNotList() {
+        // skupinová konverzace (záznam 26. 11. 2026 21:46): jména nad příchozími bublinami jako seznam
+        val lines = listOf(
+            MenuLine("Nora", 808, 196, 850, 212, -1), MenuLine("See you at six", 806, 212, 914, 230, -1),
+            MenuLine("Peter", 808, 270, 850, 288, -1), MenuLine("Thanks a lot.", 806, 288, 900, 306, -1),
+            MenuLine("Mia", 808, 400, 840, 418, -1), MenuLine("Where are you?", 806, 418, 930, 436, -1),
+        )
+        val r = PhoneScreen.read(lines, w, h, darkAll)!!
+        assertTrue(PhoneScreen.conversationList(r))                                  // jen podle textu vypadá jako seznam
+        val n = r.paragraphs.size
+        // barvy: dvě vlastní modré vedle příchozích → konverzace
+        val colored = r.copy(sides = List(n) { if (it < 2) 'p' else 'l' })
+        assertFalse(PhoneScreen.conversationList(colored))
+        // vybraný (modrý) řádek seznamu nestačí, celý modrý displej (noc) taky ne
+        assertTrue(PhoneScreen.conversationList(r.copy(sides = List(n) { if (it == 0) 'p' else 'l' })))
+        assertTrue(PhoneScreen.conversationList(r.copy(sides = List(n) { 'p' })))
+        // nadpis se členy skupiny
+        assertFalse(PhoneScreen.conversationList(r.copy(title = "Vicki, Jason, Lucia 3 Members")))
+        assertFalse(PhoneScreen.conversationList(r.copy(title = "Vicki,Jason,Lucia 3Members")))
+        // seznam s oddílem „Suggested“ (jméno a náhled na jednom řádku – jména se nepoznají)
+        val list = r.copy(paragraphs = listOf("Suggested", "Vicki,Jason,Lucia good luck out there g.", "Donnie Left you another pack.."),
+            sides = List(3) { 'p' }, names = List(3) { null })
+        assertTrue(PhoneScreen.conversationList(list))
+        // zpráva „Suggested?“ v konverzaci (jiný text) seznam nedělá
+        assertFalse(PhoneScreen.conversationList(list.copy(paragraphs = listOf("Suggested?", "ok", "fine"))))
+    }
+
     @Test fun trackerShowsNewScreenAtOnce() {
         // jiná konverzace se ukáže hned (dávka JJAG-MBQB: čekalo se 4–7 s na dvě shodná čtení)
         val t = PhoneTracker()

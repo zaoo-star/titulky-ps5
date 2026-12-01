@@ -560,6 +560,29 @@ object PhoneScreen {
     const val BLANK_FRAC = 0.12f
     const val MIN_DARK = 2
     const val LIST_MIN = 3
+
+    /** Skupinová konverzace: „3 Members“ / „3 členové“ v nadpisu. */
+    private val MEMBERS = Regex("(?i)\\b\\d+\\s*(members|participants|people)\\b")
+
+    /**
+     * Seznam konverzací (řádky se jmény kontaktů), ne otevřená konverzace. Skupinová konverzace má nad příchozími
+     * bublinami jména odesílatelů jako seznam – pozná se podle nadpisu se členy nebo aspoň dvou vlastních (modrých)
+     * bublin vedle příchozích podle barvy ([withBubbleColors]); jedna modrá je jen vybraný řádek seznamu, všechny modré
+     * jsou seznam v noci (celý displej do modra).
+     */
+    fun conversationList(read: PhoneRead): Boolean = !read.card && (listHeading(read) ||
+        read.names.count { it != null } >= LIST_MIN &&
+            read.title?.let { MEMBERS.containsMatchIn(it) } != true && !(read.sides.count { it == 'p' } >= 2 && 'l' in read.sides))
+
+    /** Nadpisy oddílů seznamu zpráv (GTA: „Suggested“) – v otevřené konverzaci samotné na řádku nebývají. */
+    val LIST_SECTION = Regex("(?i)\\s*(suggested|messages|contacts|all contacts|recent|favorites)\\s*")
+
+    /**
+     * Seznam s nadpisem oddílu (záznam 26. 11. 2026 21:57: „Suggested“ a pod ním řádky „Jméno náhled zprávy“ na jednom
+     * řádku – jména se nepoznala a v noci se seznam ukázal jako konverzace samých modrých bublin).
+     */
+    private fun listHeading(read: PhoneRead) = !read.feed && read.paragraphs.size >= 2 &&
+        read.paragraphs.any { LIST_SECTION.matches(it) }
     /** Bílá karta se bere jen nad touto výškou obrazu (pod ní jsou titulky). */
     const val WHITE_B = 0.80f
     /** Modrost pozadí, od které je bublina vlastní (šedá ~0, světle modrá ~20, sytě modrá ~50 – dávka 4KHZ-AJKC). */
