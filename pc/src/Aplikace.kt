@@ -437,6 +437,7 @@ private class Aplikace {
         // spuštěno s Windows: okno jen na liště, čeká na povel z TV
         if (Autostart.naPozadi) okno.extendedState = JFrame.ICONIFIED
         povely.start()
+        AktualizacePc.kontroluj(::zapis)
         hlavniTlacitko.requestFocusInWindow()
         // jen pro snímky při ladění: -Drecaption.parovani=1 otevře průvodce spárováním
         if (System.getProperty("recaption.parovani") == "1") sparovat()
@@ -1395,6 +1396,7 @@ fun main() {
     // příkazy z příkazové řádky i z hotové aplikace (ReCaption.app nemá vlastní java):
     // JAVA_TOOL_OPTIONS=-Drecaption.prikaz=--zkouska-mac,--nechat (slova dělí čárka nebo mezera) … viz Main.kt
     System.getProperty("recaption.prikaz")?.let { main(it.split(' ', ',').filter { c -> c.isNotEmpty() }.toTypedArray()); return }
+    if (AktualizacePc.spustPripravenou()) return
     // jen jedno okno aplikace (25. 11. 2026: tři spuštěné kopie se praly o PS5 i o port pro TV)
     if (!JedinaKopie.zamkni()) {
         javax.swing.JOptionPane.showMessageDialog(null, "Titulky PS5 už běží – okno najdeš na liště dole.", "Titulky PS5",

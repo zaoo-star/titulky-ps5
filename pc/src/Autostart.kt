@@ -11,7 +11,8 @@ import java.io.File
 object Autostart {
     private fun slozka(): File? = System.getenv("APPDATA")?.let { File(it, "Microsoft\\Windows\\Start Menu\\Programs\\Startup") }
     private fun soubor(): File? = slozka()?.let { File(it, "TitulkyPS5.cmd") }
-    private fun exe(): File? = System.getProperty("jpackage.app-path")?.let(::File)?.takeIf { it.isFile }
+    private fun exe(): File? = sequenceOf(System.getenv("TITULKY_PS5_SPOUSTEC"), System.getProperty("jpackage.app-path"))
+        .filterNotNull().map(::File).firstOrNull { it.isFile }
 
     /** Dá se zapnout? (Windows, balíček ke stažení, složka Po spuštění existuje) */
     fun mozne(): Boolean = !Os.mac && exe() != null && slozka()?.isDirectory == true

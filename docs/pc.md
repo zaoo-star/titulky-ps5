@@ -69,3 +69,9 @@ i v BIOSu. Většinou funguje jen přes kabel, ne přes Wi-Fi.
 
 **⚙ → Použití → Hraji na PC** a tlačítko **Hrát**: hra běží v okně chiaki-ng na počítači 🟢 herním účtem
 a překlad se ukáže v pruhu přes okno hry. Spárování pro hraní na PC je zvlášť (herní účet) a přepnutí nic nesmaže.
+
+## Aktualizace programu ve Windows
+
+Program při spuštění a potom každých šest hodin zkontroluje vydání pro PC. Nový balíček stáhne na pozadí a ověří jeho kontrolní součet. Až program zavřeš a znovu otevřeš původním zástupcem nebo souborem TitulkyPS5.exe, spustí se připravená verze. Původní složku proto ponech na místě. Nastavení, modely a spárování používá nová verze ze stejného uživatelského profilu. Pokud Windows požádá o síťový přístup nového programu, povol soukromou domácí síť pro spojení s TV.
+
+U starších verzí si jednou stáhni aktuální ZIP z odkazu výše.

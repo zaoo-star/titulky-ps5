@@ -20,3 +20,13 @@ kotlin {
     sourceSets["main"].kotlin.srcDirs(rootDir.resolve("../app/src/main/java/cz/recaption/core"), "src")
 }
 application { mainClass.set("cz.recaption.pc.MainKt") }
+
+tasks.processResources {
+    val run = providers.environmentVariable("GITHUB_RUN_NUMBER").orElse("0").get()
+    val sha = providers.environmentVariable("GITHUB_SHA").orElse("local").get()
+    inputs.property("pcRun", run)
+    inputs.property("pcSha", sha)
+    filesMatching("pc-build.txt") {
+        filter { line -> line.replace("@PC_RUN@", run).replace("@PC_SHA@", sha) }
+    }
+}
