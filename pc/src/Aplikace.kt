@@ -656,7 +656,7 @@ private class Aplikace {
             !Os.windows -> rOcr.nastav(B.MUTED, "")
             !nast.rychleCteni -> rOcr.nastav(B.MUTED, "Čtení textu · jen RapidOCR (rychlé čtení vypnuto v Nastavení)")
             p == null -> rOcr.nastav(B.MUTED, "")
-            OcrStav.windowsOcr -> rOcr.nastav(B.OK, "Čtení textu · $p · rychlé")
+            OcrStav.windowsOcr -> rOcr.nastav(B.OK, "Čtení textu · telefon $p · rychlé, titulky RapidOCR")
             OcrStav.chybiAnglictina ->
                 rOcr.nastav(B.WARN, "Čtení textu · RapidOCR (pomalejší) · chybí angličtina pro čtení textu", "Jak zrychlit") { doplnAngl() }
             else -> rOcr.nastav(B.MUTED, "Čtení textu · $p")
@@ -667,7 +667,7 @@ private class Aplikace {
     private fun doplnAngl() {
         OcrStav.otevriNastaveniJazyka()
         javax.swing.JOptionPane.showMessageDialog(okno,
-            "Rychlé čtení titulků a telefonu potřebuje ve Windows jazyk „angličtina“ s rozpoznáváním textu:\n\n" +
+            "Rychlé čtení telefonu ve hře potřebuje ve Windows jazyk „angličtina“ s rozpoznáváním textu:\n\n" +
                 "1. V okně Nastavení (otevřelo se) zvol Čas a jazyk → Jazyk.\n" +
                 "2. Přidat jazyk → English (United States).\n" +
                 "3. Nech zaškrtnuté „Rozpoznávání textu“ (ostatní funkce jazyka nejsou potřeba) a dokonči instalaci.\n\n" +
@@ -1308,7 +1308,7 @@ private class Aplikace {
                 }
             }.also { radky += it })
             add(Radek("Příprava", { if (Nastroje.pripraveno(nast.jazyk)) "hotová" else "chybí" }) { pripravit() }.also { radky += it })
-            if (Os.windows) add(volba("Čtení textu", listOf("Rychlé (Windows OCR)", "Jen RapidOCR"), { if (nast.rychleCteni) 0 else 1 }) {
+            if (Os.windows) add(volba("Čtení textu", listOf("Telefon rychle (Windows OCR)", "Jen RapidOCR"), { if (nast.rychleCteni) 0 else 1 }) {
                 nast.rychleCteni = it == 0
                 restart()
             })

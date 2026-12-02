@@ -924,11 +924,16 @@ def main():
     if a.rozbor:
         rozbor(rapid)       # rozbor snímků vždy RapidOCR (rámečky písmen)
         return
-    # Windows OCR (rychlé, desítky ms) pro titulky a telefon, když je v systému angličtina pro čtení textu;
-    # jinak a při chybě RapidOCR. Menu hry zůstává na RapidOCR (zmenšený snímek, drobné písmo).
+    # Windows OCR (rychlé, desítky ms) JEN pro telefon (druhý pomocník, --vedlejsi), když je v systému angličtina pro
+    # čtení textu; jinak a při chybě RapidOCR. Titulky zůstávají na RapidOCR: majitel 2. 12. 2026 v GTA – s rychlým
+    # čtením titulků pruh na TV „skákal“ (čtečka zachytí každý nedopsaný / prolínající se stav a sledovač titulků
+    # na to není stavěný), s RapidOCR neskáče. Menu hry zůstává na RapidOCR (zmenšený snímek, drobné písmo).
     win, popis_ocr = (None, "RapidOCR (vypnuto v nastavení)") if rezim_ocr == "rapid" else zkus_windows_ocr()
     if win is None and rezim_ocr != "rapid":
         popis_ocr = "RapidOCR (Windows OCR: %s)" % popis_ocr
+    if win is not None and not a.vedlejsi:
+        popis_ocr = "titulky RapidOCR, telefon %s" % popis_ocr
+        win = None
     ocr = CteniSZalohou(win, rapid) if win is not None else rapid
     ven("OCR", popis_ocr)
     if not a.model:

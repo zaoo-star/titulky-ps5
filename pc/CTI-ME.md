@@ -275,7 +275,7 @@ Změny jen ve složce `pc` nemění verzi aplikace a commitují se s `[skip ci]`
 ## Čtení textu: Windows OCR a RapidOCR (od 2. 12. 2026)
 
 `cteni.py` čte titulky (`CTI`) a telefon (`TELEFON`) **vestavěnou čtečkou Windows** (`Windows.Media.Ocr`, třída `WindowsOcr`,
-přes pip balíčky `winrt-*`, v `pc.yml` do `app\python`), když je v systému jazyk en-US / en-GB s rozpoznáváním textu.
+přes pip balíčky `winrt-*`, v `pc.yml` do `app\python`) **jen telefon** (`--vedlejsi`), když je v systému jazyk en-US / en-GB s rozpoznáváním textu.
 Měření majitele (2. 12. 2026, hra běží, stream z PS5): titulek 19–40 ms proti 6,5 s u RapidOCR, telefon 69 ms proti 5–8 s,
 stejná přesnost (Windows má lepší mezery, RapidOCR lépe čte uříznutý první řádek). Titulky se čtou zvětšené 1,5× (`ZVETSENI_TITULKU`;
 1× jednou spletlo tečku). Řádky Windows se převádějí na čtyřúhelníky jako z RapidOCR (`radky_z_slov`: sklon z přímky středů
@@ -290,3 +290,6 @@ slov, dlouhá mezera rozdělí titulek od nápovědy tlačítka); jistota je vž
   (do `zaznam.txt` jako „Čtení textu: …“).
 - **Test:** `pc/test_windows_ocr.py` (převod řádků, záloha) běží i v CI přibaleným Pythonem; Windows OCR samotný se v CI nečte
   (na běhovém stroji nemusí být angličtina).
+- **Titulky zpět na RapidOCR (2. 12. 2026, večer):** v GTA s Windows OCR u titulků pruh na TV „skákal“ (čtečka je s ~100 ms
+  zachytávala každý nedopsaný / prolínající se stav), po přepnutí na RapidOCR přestal. Windows OCR proto čte jen telefon;
+  příčina skákání není zjištěná do hloubky (chybí záznam), případné vrácení u titulků chce nejdřív ustálení ve sledovači.
