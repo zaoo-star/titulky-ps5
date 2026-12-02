@@ -465,6 +465,29 @@ h1 { margin: 10px 0 20px 0; font-size: 68px; font-weight: bold; color: #FFFFFF; 
   padding: 0.1em 0.2em;
   color: #11141A;
 }
+/* Části telefonu (Titulky PS5 1.5.64): podnadpis skupiny, „…“ při načítání, odesílatel ve skupině, štítek, článek */
+#telefon .tel-podnadpis { font-size: 0.72em; font-weight: normal; color: #6B7280; padding-left: 1.6em; }
+#telefon .tel-nacita { font-weight: normal; color: #6B7280; }
+#telefon .tel-skupina { width: 100%; }
+#telefon .tel-od { font-size: 0.7em; color: #5A616B; margin: 0 0 0.12em 0.5em; }
+#telefon .tel-podod { margin-top: 0; }
+#telefon .tel-stitek {
+  width: -webkit-fit-content;
+  width: fit-content;
+  max-width: 90%;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 0.2em 0.7em;
+  font-size: 0.75em;
+  color: #4B525C;
+  background: #D0D5DD;
+  border-radius: 1em;
+  text-align: center;
+}
+#telefon .tel-clanek { margin-top: 0.45em; padding: 0 0.2em; font-size: 1.12em; font-weight: bold; }
+/* bez lišty se jménem (článek, karta) displej nahoře neodsazený – ať text nesahá na rám */
+#telefon .tel-zpravy:first-child { padding-top: 0.6em; }
+#telefon .tel-podpis { margin-top: 0.15em; padding: 0 0.27em; font-size: 0.75em; color: #6B7280; }
 
 /* Ukázka v nápovědě (od 1.5.17) vlevo od tlačítka Zpět */
 #np-ukazka {

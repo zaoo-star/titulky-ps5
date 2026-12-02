@@ -355,6 +355,21 @@ function zkus(platforma, verze, dalsi) {
       assert.strictEqual(bub.length, 12, 'nejvýš 12 zpráv');
       assert.strictEqual(bub[0].textContent, 'Zpráva 4');
       assert.strictEqual(bub[11].textContent, 'Zpráva 15', 'nejnovější dole');
+      // Titulky PS5 1.5.64: části telefonu – podnadpis skupiny, „…“, odesílatel ve skupině, štítek, článek; neznámý druh = bublina
+      ws.onmessage({ data: JSON.stringify({ typ: 'telefon', misto: [0.05, 0.1, 0.3, 0.6], pismo: 30, nadpis: 'Vicki, Jason, Lucia',
+        podnadpis: '3 členové', nacita: true, zpravy: [
+          { text: 'Platnost značky vypršela', strana: 's', druh: 'stitek' }, { text: 'díky', strana: 'p' },
+          { text: 'Ještě jednou díky', strana: 'l', od: 'Vicki' }, { text: 'Divné', strana: 'l', druh: 'neco' },
+          { text: 'Nález v kufru', strana: 's', druh: 'nadpis' }, { text: 'Autor: Rusty Travers', strana: 's', druh: 'podpis' }] }) });
+      var hlava = telefon.children[0];
+      assert.strictEqual(hlava.className, 'tel-nadpis');
+      assert.deepStrictEqual(hlava.children.map(function (c) { return c.className + ':' + c.textContent; }),
+        ['tel-nacita: \u2026', 'tel-podnadpis:3 členové'], 'načítání a podnadpis v hlavičce');
+      bub = telefon.children[1].children;
+      assert.deepStrictEqual(bub.map(function (b) { return b.className; }), ['tel-zprava tel-stitek', 'tel-zprava tel-p',
+        'tel-zprava tel-skupina', 'tel-zprava tel-l', 'tel-zprava tel-clanek', 'tel-zprava tel-podpis'], 'druhy odstavců');
+      assert.deepStrictEqual(bub[2].children.map(function (c) { return c.className + ':' + c.textContent; }),
+        ['tel-od:Vicki', 'tel-zprava tel-l tel-podod:Ještě jednou díky'], 'odesílatel nad bublinou');
       // nevejde se (napodobený prohlížeč měří vždy 150 px, misto má 108 px): písmo na 70 %, pak skrýt nejstarší, poslední zůstane
       ws.onmessage({ data: JSON.stringify({ typ: 'telefon', misto: [0.05, 0.1, 0.3, 0.2], pismo: 30, nadpis: 'Jason', zpravy: [
         { text: 'A', strana: 'l' }, { text: 'B', strana: 'p' }, { text: 'C', strana: 'l' }] }) });

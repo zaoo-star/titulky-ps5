@@ -1011,6 +1011,19 @@
       d = document.createElement('div');
       d.className = 'tel-nadpis';
       d.textContent = nadpis;
+      // Titulky PS5 (1.5.64): „…“ dokud se konverzace ve hře načítá, pod jménem počet členů skupiny
+      if (z.nacita === true) {
+        s = document.createElement('span');
+        s.className = 'tel-nacita';
+        s.textContent = ' \u2026';
+        d.appendChild(s);
+      }
+      if (typeof z.podnadpis === 'string' && /\S/.test(z.podnadpis)) {
+        s = document.createElement('div');
+        s.className = 'tel-podnadpis';
+        s.textContent = z.podnadpis.substring(0, 60);
+        d.appendChild(s);
+      }
       u.appendChild(d);
     }
     seznam = document.createElement('div');
@@ -1049,11 +1062,32 @@
         continue;
       }
       if (!/\S/.test(text)) { continue; }
+      // části telefonu (Titulky PS5 1.5.64): systémový štítek uprostřed, nadpis a podpis článku
+      if (c.druh === 'stitek' || c.druh === 'nadpis' || c.druh === 'podpis') {
+        d = document.createElement('div');
+        d.className = 'tel-zprava tel-' + (c.druh === 'nadpis' ? 'clanek' : c.druh);
+        d.textContent = text.substring(0, 400);
+        smer(d, text);
+        bubliny.push(d);
+        continue;
+      }
       d = document.createElement('div');
       d.className = 'tel-zprava tel-' + strana;
       telBarva(d, z.barvy, strana);
       d.textContent = text.substring(0, 400);
       smer(d, text);
+      // odesílatel nad příchozí bublinou ve skupině – s bublinou jeden celek (při nedostatku místa mizí spolu)
+      if (strana === 'l' && typeof c.od === 'string' && /\S/.test(c.od)) {
+        s = document.createElement('div');
+        s.className = 'tel-zprava tel-skupina';
+        h = document.createElement('div');
+        h.className = 'tel-od';
+        h.textContent = c.od.substring(0, 40);
+        s.appendChild(h);
+        d.className += ' tel-podod';
+        s.appendChild(d);
+        d = s;
+      }
       bubliny.push(d);
     }
     if (bubliny.length > TELEFON_MAX) { bubliny = bubliny.slice(bubliny.length - TELEFON_MAX); }

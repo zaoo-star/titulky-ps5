@@ -180,7 +180,8 @@ class PcReceiverService : Service() {
             is PcMessage.Objective ->
                 if (m.text.isBlank() || m.box == null) o.hideObjective() else o.showObjective(m.text, m.box, 0f)
             is PcMessage.Phone ->
-                if (m.msgs.isEmpty() || m.box == null) o.hidePhone() else o.showPhone(m.title, m.msgs, m.box)
+                if (m.msgs.isEmpty() || m.box == null) o.hidePhone() else o.showPhone(m.title, m.msgs, m.box,
+                    parts = SubtitleOverlay.PhoneExtra(m.subtitle, m.kinds, m.senders, m.loading))
             is PcMessage.PhoneOver -> {
                 if (m.items.isEmpty()) { o.hidePhone(); return }
                 val b = m.items.map { it.second }

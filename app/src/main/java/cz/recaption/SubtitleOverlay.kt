@@ -785,8 +785,16 @@ class SubtitleOverlay(
         phoneInRgb = if (incoming != 0) incoming else cz.recaption.core.PhoneScreen.IN_COLOR
     }
 
+    /**
+     * Části telefonu z PC (Titulky PS5 1.3-z12, [cz.recaption.core.PhoneParts]): podnadpis pod jménem (počet členů skupiny),
+     * druh odstavce („stitek“ uprostřed v oválku, „nadpis“ / „podpis“ článku), odesílatel nad příchozí bublinou ve skupině
+     * a „…“ u jména, dokud se konverzace ve hře ještě načítá.
+     */
+    data class PhoneExtra(val subtitle: String? = null, val kinds: List<String?> = emptyList(), val senders: List<String?> = emptyList(),
+                          val loading: Boolean = false)
+
     fun showPhone(title: String?, msgs: List<Pair<String, Char>>, box: FloatArray, images: List<android.graphics.Bitmap?> = emptyList(),
-                  free: Boolean = false) {
+                  free: Boolean = false, parts: PhoneExtra? = null) {
         if (msgs.isEmpty()) { hidePhone(); return }
         hidePhoneOver()
         // průhledný panel (od 0.97.110, přání majitele: „dá se přes to i řídit“); od 0.97.114 průhlednější a průsvitné bubliny –
@@ -839,9 +847,23 @@ class SubtitleOverlay(
                 }
                 if (!title.isNullOrBlank()) {
                     root.addView(TextView(host).apply {
-                        text = "‹   $title"; setTextColor(Color.rgb(0x11, 0x14, 0x1A)); setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
+                        // jméno (tučně), „…“ při načítání a pod ním podnadpis (počet členů skupiny) menším šedým písmem
+                        text = android.text.SpannableStringBuilder("‹   $title").apply {
+                            val grey = android.text.style.ForegroundColorSpan(Color.rgb(0x6B, 0x72, 0x80))
+                            if (parts?.loading == true) {
+                                val a = length; append("  …")
+                                setSpan(android.text.style.ForegroundColorSpan(Color.rgb(0x6B, 0x72, 0x80)), a, length, 0)
+                            }
+                            parts?.subtitle?.takeIf { it.isNotBlank() }?.let { sub ->
+                                val a = length; append("\n      ").append(sub)
+                                setSpan(grey, a, length, 0)
+                                setSpan(android.text.style.RelativeSizeSpan(0.72f), a, length, 0)
+                                setSpan(android.text.style.StyleSpan(Typeface.NORMAL), a, length, 0)
+                            }
+                        }
+                        setTextColor(Color.rgb(0x11, 0x14, 0x1A)); setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
                         typeface = Typeface.create("sans-serif-medium", Typeface.BOLD); gravity = Gravity.CENTER_VERTICAL
-                        maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+                        maxLines = if (parts?.subtitle.isNullOrBlank()) 1 else 2; ellipsize = android.text.TextUtils.TruncateAt.END
                         setPadding((px * 0.5f).toInt(), (px * 0.55f).toInt(), (px * 0.5f).toInt(), (px * 0.55f).toInt())
                         background = GradientDrawable().apply {
                             setColor(Color.WHITE)
@@ -895,6 +917,39 @@ class SubtitleOverlay(
                         })
                         continue
                     }
+                    // části telefonu: systémový štítek, nadpis a podpis článku
+                    val kind = parts?.kinds?.getOrNull(i)
+                    if (kind == "stitek" || kind == "nadpis" || kind == "podpis") {
+                        root.addView(TextView(host).apply {
+                            text = t; bidiFor(t)
+                            when (kind) {
+                                "stitek" -> {
+                                    setTextSize(TypedValue.COMPLEX_UNIT_PX, px * 0.75f); setTextColor(Color.rgb(0x4B, 0x52, 0x5C))
+                                    background = GradientDrawable().apply { setColor(Color.rgb(0xD0, 0xD5, 0xDD)); cornerRadius = px }
+                                    setPadding((px * 0.7f).toInt(), (px * 0.2f).toInt(), (px * 0.7f).toInt(), (px * 0.2f).toInt())
+                                    gravity = Gravity.CENTER
+                                }
+                                "nadpis" -> {
+                                    setTextSize(TypedValue.COMPLEX_UNIT_PX, px * 1.12f); setTextColor(Color.rgb(0x11, 0x14, 0x1A))
+                                    typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                                }
+                                else -> { setTextSize(TypedValue.COMPLEX_UNIT_PX, px * 0.75f); setTextColor(Color.rgb(0x6B, 0x72, 0x80)) }
+                            }
+                        }, LinearLayout.LayoutParams(if (kind == "stitek") LinearLayout.LayoutParams.WRAP_CONTENT else LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                            topMargin = (px * (if (kind == "podpis") 0.15f else 0.45f)).toInt()
+                            if (kind == "stitek") gravity = Gravity.CENTER_HORIZONTAL
+                        })
+                        continue
+                    }
+                    // jméno odesílatele nad příchozí bublinou ve skupině
+                    val od = parts?.senders?.getOrNull(i)?.takeIf { it.isNotBlank() && side == 'l' }
+                    if (od != null) root.addView(TextView(host).apply {
+                        text = od; setTextSize(TypedValue.COMPLEX_UNIT_PX, px * 0.7f); setTextColor(Color.rgb(0x5A, 0x61, 0x6B))
+                        maxLines = 1
+                    }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                        topMargin = (px * 0.45f).toInt(); leftMargin = (px * 0.5f).toInt()
+                    })
                     val tv = TextView(host).apply {
                         text = t; setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
                         bidiFor(t)
@@ -915,7 +970,7 @@ class SubtitleOverlay(
                     }
                     val blp = LinearLayout.LayoutParams(if (side == 's') LinearLayout.LayoutParams.MATCH_PARENT else LinearLayout.LayoutParams.WRAP_CONTENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                        topMargin = (px * 0.4f).toInt()
+                        topMargin = (px * (if (od != null) 0.12f else 0.4f)).toInt()
                         gravity = if (side == 'p') Gravity.END else Gravity.START
                         if (side == 'p') leftMargin = (w * 0.18f).toInt() else if (side == 'l') rightMargin = (w * 0.18f).toInt()
                     }

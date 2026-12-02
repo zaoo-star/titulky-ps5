@@ -185,6 +185,9 @@ class TvSender(private val log: (String) -> Unit = {}) {
 
         /** Aplikace v TV, která umí panel telefonu s bublinami (`#telefon`). */
         const val PHONE_TV = "1.5.22"
+        /** Druhy odstavců telefonu, které zná aplikace v TV ([PhoneParts]). */
+        val PHONE_KINDS = setOf("stitek", "nadpis", "podpis")
+
         /** Aplikace v TV, která v panelu telefonu ukáže obrázek ze hry (`obrazek` u čáry „c“). */
         const val PHONE_IMAGE_TV = "1.5.24"
 
@@ -193,7 +196,9 @@ class TvSender(private val log: (String) -> Unit = {}) {
          * „s“ (jiný text); `misto` = levý horní roh, šířka a nejnižší spodek (zlomky), písmo v px na obrazovce 1080.
          */
         fun phoneMessage(title: String?, msgs: List<Pair<String, Char>>, misto: FloatArray, pismo: Int, pozadi: Int,
-                         images: List<String?> = emptyList(), volna: Boolean = false, barvy: IntArray? = null): String {
+                         images: List<String?> = emptyList(), volna: Boolean = false, barvy: IntArray? = null,
+                         podnadpis: String? = null, druhy: List<String?> = emptyList(), od: List<String?> = emptyList(),
+                         nacita: Boolean = false): String {
             if (msgs.isEmpty() || misto.size < 4) return PHONE_HIDE
             val m = misto.take(4).joinToString(",") { String.format(java.util.Locale.ROOT, "%.4f", it.coerceIn(0f, 1f)) }
             val z = msgs.indices.joinToString(",") { i ->
@@ -201,7 +206,10 @@ class TvSender(private val log: (String) -> Unit = {}) {
                 // obrázek u čáry; od 1.00-rc21 i u bubliny bez textu (jen emoji) – starší TV prázdnou bublinu vynechá
                 val img = images.getOrNull(i)?.takeIf { (s == 'c' || t.isBlank()) && it.startsWith("data:image/jpeg;base64,") }
                 "{\"text\":${json(t)},\"strana\":\"${if (s == 'p' || s == 'l' || s == 'c') s else 's'}\"" +
-                    (if (img != null) ",\"obrazek\":\"$img\"" else "") + "}"
+                    (if (img != null) ",\"obrazek\":\"$img\"" else "") +
+                    // části telefonu (Titulky PS5, aplikace v TV 1.5.64): druh odstavce a odesílatel ve skupině; starší TV přeskočí
+                    (druhy.getOrNull(i)?.takeIf { it in PHONE_KINDS }?.let { ",\"druh\":\"$it\"" } ?: "") +
+                    (od.getOrNull(i)?.takeIf { it.isNotBlank() }?.let { ",\"od\":${json(it)}" } ?: "") + "}"
             }
             // „volna“ (ReCaption 1.0.5, aplikace v TV 1.5.46): panel na volné straně obrazu – TV přesun na druhou stranu
             // plynule dojede; starší TV pole přeskočí a panel jen přeskočí
@@ -210,7 +218,9 @@ class TvSender(private val log: (String) -> Unit = {}) {
                 // barvy bublin z profilu hry (vlastní, příchozí – „#RRGGBB“); TV bez podpory pole přeskočí a kreslí své výchozí
                 (if (barvy != null && barvy.size >= 2) "\"barvy\":{\"p\":\"#${String.format(java.util.Locale.ROOT, "%06X", barvy[0] and 0xFFFFFF)}\"," +
                     "\"l\":\"#${String.format(java.util.Locale.ROOT, "%06X", barvy[1] and 0xFFFFFF)}\"}," else "") +
-                (if (title.isNullOrBlank()) "" else "\"nadpis\":${json(title)},") + "\"zpravy\":[$z]}"
+                (if (title.isNullOrBlank()) "" else "\"nadpis\":${json(title)},") +
+                (if (podnadpis.isNullOrBlank()) "" else "\"podnadpis\":${json(podnadpis)},") +
+                (if (nacita) "\"nacita\":true," else "") + "\"zpravy\":[$z]}"
         }
 
         /** Verze „a.b.c“ ≥ [min]? Neznámá = ne. */

@@ -216,7 +216,12 @@ sealed class PcMessage {
     /** Úkol; prázdný [text] = schovat. [box] = kde byl anglický úkol. */
     data class Objective(val text: String, val box: FloatArray?) : PcMessage()
     /** Panel telefonu (bubliny): [box] = vlevo, nahoře, šířka, nejnižší spodek; prázdné [msgs] = schovat. */
-    data class Phone(val title: String?, val msgs: List<Pair<String, Char>>, val box: FloatArray?) : PcMessage()
+    data class Phone(
+        val title: String?, val msgs: List<Pair<String, Char>>, val box: FloatArray?,
+        /** Části telefonu (od 1.5.64, [PhoneParts]): podnadpis (počet členů), druh a odesílatel po zprávách, „…“ při načítání. */
+        val subtitle: String? = null, val kinds: List<String?> = emptyList(), val senders: List<String?> = emptyList(),
+        val loading: Boolean = false,
+    ) : PcMessage()
     /** Překlad telefonu přímo přes text: odstavce na svých místech, [px] = písmo na obrazovce 1080. */
     data class PhoneOver(val items: List<Pair<String, FloatArray>>, val px: Int, val beside: Boolean) : PcMessage()
     object Hello : PcMessage()
@@ -260,10 +265,14 @@ sealed class PcMessage {
                     if (m["rezim"] == "pres") PhoneOver(
                         z.mapNotNull { o -> val t = str(o["text"]) ?: return@mapNotNull null; val b = box(o["misto"]) ?: return@mapNotNull null; t to b },
                         ((m["pismo"] as? Number)?.toInt() ?: 22).coerceIn(12, 60), m["vedle"] == true)
-                    else Phone(str(m["nadpis"], 200), z.mapNotNull { o ->
-                        val t = str(o["text"]) ?: return@mapNotNull null
-                        t to when (o["strana"]) { "p" -> 'p'; "l" -> 'l'; "c" -> 'c'; else -> 's' }
-                    }, box(m["misto"]))
+                    else {
+                        val zz = z.filter { str(it["text"]) != null }
+                        Phone(str(m["nadpis"], 200), zz.map { o ->
+                            str(o["text"])!! to when (o["strana"]) { "p" -> 'p'; "l" -> 'l'; "c" -> 'c'; else -> 's' }
+                        }, box(m["misto"]), str(m["podnadpis"], 60),
+                            zz.map { o -> str(o["druh"], 20)?.takeIf { it in TvSender.PHONE_KINDS } },
+                            zz.map { o -> str(o["od"], 40) }, m["nacita"] == true)
+                    }
                 }
                 else -> null
             }
@@ -276,7 +285,7 @@ sealed class PcMessage {
          * Verze, kterou se Android TV ohlásí PC: PC podle ní volí tvar zpráv (telefon přes text od 1.5.28, obrázky 1.5.24…,
          * [TvSender.PHONE_OVER_TV]). Odpovídá aplikaci pro TV LG/Samsung (`webos/obchod/app/appinfo.json`), kterou tu napodobujeme.
          */
-        const val RECEIVER_VERSION = "1.5.63"
+        const val RECEIVER_VERSION = "1.5.64"
 
         /** Ohlášení po připojení (jako `pripojeno` z aplikace v TV, [TvAnnounce]). */
         fun announce(model: String, version: String) =

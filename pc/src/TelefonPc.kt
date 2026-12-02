@@ -7,6 +7,7 @@ import cz.recaption.core.PhoneCard
 import cz.recaption.core.PhoneGate
 import cz.recaption.core.PhoneMotion
 import cz.recaption.core.PhoneOpen
+import cz.recaption.core.PhoneParts
 import cz.recaption.core.PhoneRead
 import cz.recaption.core.PhoneScreen
 import cz.recaption.core.PhoneTracker
@@ -50,6 +51,8 @@ internal class TelefonPc(
     private var shownBase: PhoneRead? = null
     private var shownTexts: List<String> = emptyList()
     private var shownTitle: String? = null
+    /** „…“ u jména, dokud hra do otevřené konverzace ještě přidává zprávy (z ReCaption 1.4.3, [PhoneLoading]). */
+    private val loading = cz.recaption.core.PhoneLoading()
     var shown = false
         private set
     private var iconAt = 0L
@@ -111,7 +114,7 @@ internal class TelefonPc(
     /** Telefon pryč (menu hry, konec obrazu). */
     fun schovej(send: (String) -> Unit) {
         tracker = PhoneTracker(); grid = null
-        if (shown) { shown = false; shownBase = null; send(TvSender.PHONE_HIDE); log("TELEFON schovan") }
+        if (shown) { shown = false; shownBase = null; loading.hidden(); send(TvSender.PHONE_HIDE); log("TELEFON schovan") }
     }
 
     /**
@@ -121,6 +124,8 @@ internal class TelefonPc(
     fun tick(now: Long, helper: PhoneHelper, pismo: Int, pozadi: Int, send: (String) -> Unit, snimekAt: Long = now) {
         if (!zapnuto) return
         if (schovat) { schovat = false; open.reset(); displej = null; schovej(send); checkAt = now; return }
+        // „…“ zhasne i bez dalšího čtení (pojistka)
+        if (shown && loading.tick(now)) znovu(pismo, pozadi, send)
         val hned = chciKontrolu
         // ukázaný překlad: jen ikonu ovládání vpravo dole hlídat často (levné) – po zavření telefonu pryč hned,
         // ne až po dalším celém čtení (majitel 25. 11. 2026: „když telefon schovám, dlouho ještě zůstane překlad“)
@@ -135,7 +140,7 @@ internal class TelefonPc(
             if (ikona) chybiOd = 0L
             if (iconMiss >= 2) {
                 iconMiss = 0; open.reset(); displej = null; grid = null; tracker = PhoneTracker()
-                shown = false; shownBase = null; send(TvSender.PHONE_HIDE)
+                shown = false; shownBase = null; loading.hidden(); send(TvSender.PHONE_HIDE)
                 log("TELEFON brana zavreny (ovladani) – schovan hned (${now - chybiOd} ms od prvni chybejici ikony)")
             }
             return
@@ -189,6 +194,8 @@ internal class TelefonPc(
         d("TELEFON cteni radku=${crop.lines.size} odstavcu=${read0?.paragraphs?.size ?: 0} " +
             (if (read0 == null) "nic" else if (changed) "nove" else if (tracker.waiting) "ceka" else "stejne") + " (${crop.ms} ms)")
         if (!changed) {
+            // konverzace se ustálila → „…“ pryč
+            if (shown && loading.read(false, tracker.waiting, now)) znovu(pismo, pozadi, send)
             // týž obsah, telefon se jen pohnul: stejný překlad na nové místo (TV ho nesleduje sama)
             val base = shownBase
             if (shown && read0 != null && base != null && !read0.card && !base.card) {
@@ -203,7 +210,7 @@ internal class TelefonPc(
             return
         }
         if (paras.isEmpty() || read0 == null) {
-            if (shown) { shown = false; shownBase = null; send(TvSender.PHONE_HIDE); log("TELEFON schovan (nic)") }
+            if (shown) { shown = false; shownBase = null; loading.hidden(); send(TvSender.PHONE_HIDE); log("TELEFON schovan (nic)") }
             return
         }
         // vlastní zprávy (modrá bublina) vpravo, příchozí vlevo – podle barvy pozadí odstavce jako v aplikaci (`withPhoneColors`)
@@ -214,7 +221,7 @@ internal class TelefonPc(
         // konverzace má nad příchozími zprávami jména a vypadala jako seznam (záznam 26. 11. 2026 21:46: první čtení „seznam“,
         // druhé stejné čtení přeložené → překlad o 4–9 s později)
         if (seznam(barvy)) {
-            if (shown) { shown = false; shownBase = null; send(TvSender.PHONE_HIDE) }
+            if (shown) { shown = false; shownBase = null; loading.hidden(); send(TvSender.PHONE_HIDE) }
             log("TELEFON seznam zpráv – nepřekládá se")
             return
         }
@@ -223,8 +230,13 @@ internal class TelefonPc(
         val prekladOd = System.currentTimeMillis()
         pripravPreklady(read)
         val prekladMs = System.currentTimeMillis() - prekladOd
-        val texts = if (read.card) paras.map { karta(it) } else read.paragraphs.indices.map { i -> odstavec(read, i, read.paragraphs[i]) }
+        // skryté části (počet členů, jméno odesílatele ve skupině) se nepřekládají
+        val casti = PhoneParts.of(read)
+        val texts = if (read.card) paras.map { karta(it) } else read.paragraphs.indices.map { i ->
+            if (casti.hidden(i)) "" else if (casti.kinds[i] == "podpis") PhoneParts.byline(read.paragraphs[i], lang.code)
+            else odstavec(read, i, read.paragraphs[i]) }
         val title = if (read.card) read.title?.let { karta(it) } else read.title
+        loading.shown(casti.title ?: title, read.paragraphs.sumOf { it.length }, now)
         val msg = zprava(read, texts, title, pismo, pozadi) ?: return
         send(msg)
         shown = true; shownBase = read; shownTexts = texts; shownTitle = title
@@ -259,11 +271,23 @@ internal class TelefonPc(
     private fun zprava(read: PhoneRead, texts: List<String>, title: String?, pismo: Int, pozadi: Int): String? {
         if (seznam(read)) return null
         val side = PhoneScreen.panel(read)
-        val keep = texts.indices.filter { i -> read.sides.getOrElse(i) { 's' } != 'c' && texts[i].isNotBlank() && !ODDIL.matches(read.paragraphs[i].trim()) }
+        // části telefonu (Titulky PS5 1.3-z12): skupina, odesílatel, štítky, článek – jako telefon ve hře
+        val casti = PhoneParts.of(read)
+        val keep = texts.indices.filter { i -> read.sides.getOrElse(i) { 's' } != 'c' && texts[i].isNotBlank() &&
+            !ODDIL.matches(read.paragraphs[i].trim()) && !casti.hidden(i) }
         if (keep.isEmpty()) return null
         val msgs = keep.map { i -> texts[i] to read.sides.getOrElse(i) { 's' } }
         val barvy = if (profil.phoneOwn != 0 && profil.phoneIn != 0) intArrayOf(profil.phoneOwn, profil.phoneIn) else null
-        return TvSender.phoneMessage(title, msgs, side, pismo, pozadi, barvy = barvy)
+        val nadpis = if (read.card) title else casti.title?.let { t -> PhoneParts.names(t).takeIf { it.isNotEmpty() }?.joinToString(", ") ?: t } ?: title
+        return TvSender.phoneMessage(nadpis, msgs, side, pismo, pozadi, barvy = barvy,
+            podnadpis = casti.subtitle(lang.code), druhy = keep.map { casti.kinds[it] }, od = keep.map { casti.senders[it] },
+            nacita = loading.on)
+    }
+
+    /** Ukázaný překlad znovu (změnilo se jen „…“). */
+    private fun znovu(pismo: Int, pozadi: Int, send: (String) -> Unit) {
+        val base = shownBase ?: return
+        zprava(base, shownTexts, shownTitle, pismo, pozadi)?.let { send(it) }
     }
 
     private companion object {
@@ -274,12 +298,18 @@ internal class TelefonPc(
     }
 
     /** Mluvčí odstavce pro rod: příchozí zprávu (bublina vlevo) píše kontakt z nadpisu. */
-    private fun mluvci(read: PhoneRead, i: Int): String? = read.title?.takeIf { read.sides.getOrNull(i) == 'l' }
+    private fun mluvci(read: PhoneRead, i: Int): String? {
+        if (read.sides.getOrNull(i) != 'l') return null
+        // ve skupině píše odesílatel nad zprávou (nadpis jsou jména všech členů)
+        val c = PhoneParts.of(read)
+        return if (c.group) c.senders.getOrNull(i) else read.title
+    }
 
     private fun klic(t: String, kdo: String?) = if (kdo == null) t else "$kdo|$t"
 
     /** Co se z odstavce překládá (null = nic) – musí sedět s [odstavec]. */
     private fun zdroj(read: PhoneRead, i: Int, p: String): String? {
+        PhoneParts.of(read).let { c -> if (c.hidden(i) || c.kinds.getOrNull(i) == "podpis") return null }
         if (read.names.getOrNull(i) != null) return p.takeIf { it.isNotBlank() }
         if (p.isBlank() || PhoneScreen.marks(p)) return null
         if (read.feed) return PhoneScreen.hashtags(p).first.takeIf { it.count { c -> c.isLetter() } >= 3 }
