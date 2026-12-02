@@ -16,7 +16,7 @@ Samsung – hra běží na PS5 v TV, PC se připojí druhým účtem a posílá 
 
 `ReCaption-PC.zip` skládá na GitHubu `.github/workflows/pc.yml` (Windows, při každé změně `pc/` nebo `core`):
 `ReCaption.exe` s vlastní Javou (jpackage), ve složce `app` jary, `cteni.py`, `priprava.ps1` a **vložený Python 3.12
-s knihovnami** (`app\python`, RapidOCR, CTranslate2…). Nic se neinstaluje; aplikace pozná přibalený Python
+s knihovnami** (`app\python`, RapidOCR, CTranslate2, winrt pro Windows OCR…). Nic se neinstaluje; aplikace pozná přibalený Python
 (`Nastroje.pribaleny`) a Připravit pak stáhne jen překladový model (`priprava.ps1 -Python`). Běh balíček vyzkouší:
 přibalený Python přečte a přeloží ukázkový titulek (`zkouska_balicku.py`) a okno uloží snímky stránek (artefakt
 `snimky-pc`). Z větve je balíček jen artefakt běhu (Actions), z `main` vydání **`pc`**
@@ -271,3 +271,22 @@ se u jedné konzole nedají použít současně. Stejně tak smí na portu 8787 
 jedno z dvojice čtečka / `webos/posilac.js`.
 
 Změny jen ve složce `pc` nemění verzi aplikace a commitují se s `[skip ci]`.
+
+## Čtení textu: Windows OCR a RapidOCR (od 2. 12. 2026)
+
+`cteni.py` čte titulky (`CTI`) a telefon (`TELEFON`) **vestavěnou čtečkou Windows** (`Windows.Media.Ocr`, třída `WindowsOcr`,
+přes pip balíčky `winrt-*`, v `pc.yml` do `app\python`), když je v systému jazyk en-US / en-GB s rozpoznáváním textu.
+Měření majitele (2. 12. 2026, hra běží, stream z PS5): titulek 19–40 ms proti 6,5 s u RapidOCR, telefon 69 ms proti 5–8 s,
+stejná přesnost (Windows má lepší mezery, RapidOCR lépe čte uříznutý první řádek). Titulky se čtou zvětšené 1,5× (`ZVETSENI_TITULKU`;
+1× jednou spletlo tečku). Řádky Windows se převádějí na čtyřúhelníky jako z RapidOCR (`radky_z_slov`: sklon z přímky středů
+slov, dlouhá mezera rozdělí titulek od nápovědy tlačítka); jistota je vždy 1,0.
+- **Záloha:** výjimka Windows OCR → RapidOCR pro to čtení (`CteniSZalohou`), po 3 chybách za sebou jen RapidOCR. Prázdný výsledek
+  (žádný titulek) se nepovažuje za chybu a RapidOCR se nezkouší – na horším podkladu může Windows OCR titulek minout (nezměřeno,
+  v případě stížností přepnout Nastavení → Čtení textu → Jen RapidOCR nebo doplnit záložní čtení při prázdném výsledku).
+- **RapidOCR zůstává** pro menu hry (`MENU`), rozbor snímků (`--rozbor`, rámečky písmen) a jako záloha; načítá se líně (`RapidLeny`).
+- **Nastavení:** `Nastaveni.rychleCteni` (výchozí ano) → proměnná `TITULKY_OCR=rapid` pro pomocníka. `OcrStav` při spuštění zjistí
+  `cteni.py --ocr-info` (řádek `OCR<tab>popis`) a Domů ukáže řádek „Čtení textu“; chybí-li jen angličtina, tlačítko „Jak zrychlit“
+  otevře `ms-settings:regionlanguage` a ukáže kroky. Pomocník hlásí zvolenou čtečku řádkem `OCR<tab>…` před `PRIPRAVENO`
+  (do `zaznam.txt` jako „Čtení textu: …“).
+- **Test:** `pc/test_windows_ocr.py` (převod řádků, záloha) běží i v CI přibaleným Pythonem; Windows OCR samotný se v CI nečte
+  (na běhovém stroji nemusí být angličtina).

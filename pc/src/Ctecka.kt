@@ -91,6 +91,9 @@ private class Helper(python: String, script: File, model: String, lang: String, 
     private val process: Process
     private val out: BufferedWriter
     private val input: BufferedReader
+    /** Čtečka textu, kterou pomocník zvolil („Windows OCR (en-US)“ / „RapidOCR (…)“) – hlásí ji před PRIPRAVENO. */
+    var ocrNazev: String = ""
+        private set
 
     init {
         val cmd = mutableListOf(python, script.absolutePath, "--model", model, "--jazyk", lang)
@@ -102,6 +105,8 @@ private class Helper(python: String, script: File, model: String, lang: String, 
         val pb = ProcessBuilder(cmd)
         // Mac: Python je uvnitř aplikace – své pomocné soubory (.pyc) nesmí zapisovat do ní (porušil by se její podpis)
         if (Os.mac) pb.environment()["PYTHONPYCACHEPREFIX"] = File(Nastroje.slozka, "pyc").path
+        // Nastavení → Čtení textu: „Jen RapidOCR“ vypne rychlé čtení vestavěnou čtečkou Windows
+        if (!Nastaveni().rychleCteni) pb.environment()["TITULKY_OCR"] = "rapid"
         if (errors != null) {
             errors.parentFile?.mkdirs()
             pb.redirectError(ProcessBuilder.Redirect.to(errors))
@@ -113,6 +118,7 @@ private class Helper(python: String, script: File, model: String, lang: String, 
         while (true) {
             val l = input.readLine() ?: error("pomocník cteni.py se nespustil (chybí knihovny Pythonu nebo model?)")
             if (l == "PRIPRAVENO") break
+            if (l.startsWith("OCR\t")) ocrNazev = l.removePrefix("OCR\t").trim()
         }
     }
 
@@ -335,6 +341,7 @@ class Ctecka(
             log("Načítám čtení textu a překladač…")
             helper = Helper(python, pomocnik, model.path, jazyk, okno, chyby, slozka, jenCteni = true)
             if (konec) return
+            helper?.ocrNazev?.takeIf { it.isNotEmpty() }?.let { log("Čtení textu: $it"); zapis("Čtení textu: $it") }
             hlas((if (demo) "Běží ukázka (bez PlayStationu)." else if (okno == CEKA_NA_OKNO) "Čeká na obraz z PS5." else "Čtu okno „$okno“.") +
                 (if (deepl) " Překlad DeepL online + offline." else " Překlad offline."))
             stav = Stav(Stav.Faze.BEZI)

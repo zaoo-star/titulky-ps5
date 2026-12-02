@@ -72,7 +72,9 @@ jobs:
           $zip = Get-ChildItem "$cil\python3*.zip" | Select-Object -First 1
           Set-Content $pth.FullName "$($zip.Name)`n.`nLib\site-packages`nimport site" -Encoding ascii
           python -m pip install --only-binary=:all: --target "$cil\Lib\site-packages" -q `
-            ctranslate2 subword-nmt sacremoses rapidocr-onnxruntime pillow numpy
+            ctranslate2 subword-nmt sacremoses rapidocr-onnxruntime pillow numpy `
+            winrt-runtime winrt-Windows.Media.Ocr winrt-Windows.Globalization winrt-Windows.Graphics.Imaging `
+            winrt-Windows.Storage.Streams winrt-Windows.Foundation winrt-Windows.Foundation.Collections
           Get-ChildItem "$cil\Lib\site-packages" -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
           "{0:N0} MB" -f ((Get-ChildItem out\TitulkyPS5 -Recurse | Measure-Object Length -Sum).Sum / 1MB)
 
@@ -83,6 +85,18 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File out\TitulkyPS5\app\priprava.ps1 -Jazyk cs -BezSestaveni -Python out\TitulkyPS5\app\python\python.exe
           $model = Get-ChildItem "$env:LOCALAPPDATA\TitulkyPS5\modely\en_cs" -Directory | Select-Object -First 1
           python pc\zkouska_balicku.py out\TitulkyPS5\app\python\python.exe out\TitulkyPS5\app\cteni.py $model.FullName
+
+      - name: Zkouška – Windows OCR v přibaleném Pythonu (knihovny a převod řádků)
+        shell: pwsh
+        run: |
+          $env:PYTHONUTF8 = "1"
+          $py = "out\TitulkyPS5\app\python\python.exe"
+          & $py -c "from winrt.windows.media.ocr import OcrEngine; from winrt.windows.graphics.imaging import SoftwareBitmap; print('winrt OK')"
+          if ($LASTEXITCODE -ne 0) { throw "knihovny winrt v přibaleném Pythonu nejdou načíst" }
+          & $py pc\test_windows_ocr.py
+          if ($LASTEXITCODE -ne 0) { throw "test_windows_ocr.py selhal" }
+          # angličtina pro čtení textu na běhovém stroji být nemusí – vypíše se jen, co program uvidí
+          & $py out\TitulkyPS5\app\cteni.py --ocr-info
 
       - name: Zkouška – okno aplikace (snímky stránek)
         shell: pwsh

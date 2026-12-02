@@ -73,6 +73,7 @@ import argparse
 import codecs
 import ctypes
 import io
+import os
 import random
 import re
 import sys
@@ -613,6 +614,163 @@ def zvetsi(obraz, k):
         return np.asarray(Image.fromarray(obraz).resize((int(w * k), int(h * k)), Image.BICUBIC))
 
 
+ZVETSENI_TITULKU = 1.5      # pás s titulky se pro Windows OCR čte zvětšený: 1× občas splete tečku (měření majitele 2. 12. 2026)
+MEZERA_SLOV = 2.5           # mezera mezi slovy větší než tolik výšek písma rozdělí řádek (text vedle nápovědy tlačítek)
+
+
+def radky_z_slov(slova, k=1.0):
+    """Řádky vestavěné čtečky Windows → čtyřúhelníky jako z RapidOCR.
+
+    slova: seznam řádků, každý je seznam slov (text, x, y, šířka, výška) v bodech čteného obrázku.
+    Dlouhá mezera rozdělí řádek na části (Windows by jinak slepila titulek s nápovědou tlačítka na stejné výšce).
+    Sklon = přímka proložená středy slov; čtyřúhelník má horní hranu se stejným sklonem, takže řádek šikmého
+    telefonu vyjde stejně jako z RapidOCR (sklon = dy/dx horní hrany, jeho levý horní bod první).
+    Souřadnice se vydělí k (čtený obrázek byl zvětšený). Výsledek: [(čtyřúhelník, text, 1.0)]."""
+    vysledek = []
+    for radek in slova:
+        radek = [w for w in radek if w[0].strip()]
+        if not radek:
+            continue
+        casti = [[radek[0]]]
+        for w in radek[1:]:
+            pred = casti[-1][-1]
+            vyska = max(pred[4], w[4], 1.0)
+            if w[1] - (pred[1] + pred[3]) > MEZERA_SLOV * vyska:
+                casti.append([w])
+            else:
+                casti[-1].append(w)
+        for cast in casti:
+            text = " ".join(w[0] for w in cast).strip()
+            if not any(c.isalnum() for c in text):
+                continue            # jen značky a čáry (okraj obrazu, ozdoby) – šum
+            sx = [w[1] + w[3] / 2.0 for w in cast]
+            sy = [w[2] + w[4] / 2.0 for w in cast]
+            n = len(cast)
+            sklon = 0.0
+            if n >= 2:
+                mx, my = sum(sx) / n, sum(sy) / n
+                dx = sum((x - mx) ** 2 for x in sx)
+                if dx > 1.0:
+                    sklon = sum((x - mx) * (y - my) for x, y in zip(sx, sy)) / dx
+                    sklon = max(-0.6, min(0.6, sklon))
+            my = sum(sy) / n
+            mx = sum(sx) / n
+            pr = lambda x: my + sklon * (x - mx)                       # střed řádku v x
+            nahore = min(w[2] - pr(w[1] + w[3] / 2.0) for w in cast)    # odstup horní hrany od přímky (záporný)
+            dole = max(w[2] + w[4] - pr(w[1] + w[3] / 2.0) for w in cast)
+            l = min(w[1] for w in cast)
+            r = max(w[1] + w[3] for w in cast)
+            ctyruhelnik = [[l / k, (pr(l) + nahore) / k], [r / k, (pr(r) + nahore) / k],
+                           [r / k, (pr(r) + dole) / k], [l / k, (pr(l) + dole) / k]]
+            vysledek.append((ctyruhelnik, text, 1.0))
+    return vysledek
+
+
+class WindowsOcr:
+    """Vestavěná čtečka Windows (Windows.Media.Ocr, angličtina): stejné volání jako RapidOCR, ale desítky ms.
+
+    RapidOCR se při běžící hře a obraze z PS5 dusil na procesoru (telefon 4–8 s, titulky 1–2 s); Windows čtečka
+    zabrala 20–70 ms a v měření (2. 12. 2026) přečetla titulky i telefon stejně dobře. Nemá jistotu čtení,
+    proto se vrací 1.0. Potřebuje v systému jazyk „angličtina – rozpoznávání textu“ (viz zkus_windows_ocr)."""
+    nazev = "Windows OCR"
+
+    def __init__(self, engine, jazyk, moduly):
+        self.engine = engine
+        self.jazyk = jazyk
+        self.moduly = moduly
+        import asyncio
+        self.smycka = asyncio.new_event_loop()
+        self.max_rozmer = int(getattr(moduly["OcrEngine"], "max_image_dimension", 10000))
+
+    def __call__(self, obraz, use_cls=False, zvetseni=1.0, **_):
+        k = float(zvetseni)
+        h, w = obraz.shape[:2]
+        omez = self.max_rozmer / float(max(h, w) * k)
+        if omez < 1.0:
+            k *= omez
+        if abs(k - 1.0) > 1e-6:
+            obraz = zvetsi(obraz, k)
+        h, w = obraz.shape[:2]
+        bgra = np.empty((h, w, 4), dtype=np.uint8)
+        bgra[:, :, :3] = obraz
+        bgra[:, :, 3] = 255
+        m = self.moduly
+        dw = m["DataWriter"]()
+        dw.write_bytes(bgra.tobytes())
+        bmp = m["SoftwareBitmap"].create_copy_from_buffer(dw.detach_buffer(), m["BitmapPixelFormat"].BGRA8, w, h,
+                                                          m["BitmapAlphaMode"].PREMULTIPLIED)
+        vysledek = self.smycka.run_until_complete(self.engine.recognize_async(bmp))
+        slova = []
+        for radek in vysledek.lines:
+            slova.append([(sl.text, sl.bounding_rect.x, sl.bounding_rect.y, sl.bounding_rect.width, sl.bounding_rect.height)
+                          for sl in radek.words])
+        return radky_z_slov(slova, k), None
+
+
+def zkus_windows_ocr():
+    """(WindowsOcr, popis) – nebo (None, důvod): jen Windows, knihovny winrt a jazyk en-US / en-GB pro čtení textu."""
+    if sys.platform != "win32":
+        return None, "jen na Windows"
+    try:
+        from winrt.windows.media.ocr import OcrEngine
+        from winrt.windows.globalization import Language
+        from winrt.windows.graphics.imaging import SoftwareBitmap, BitmapPixelFormat, BitmapAlphaMode
+        from winrt.windows.storage.streams import DataWriter
+    except Exception as e:
+        return None, "chybí knihovny (%s)" % type(e).__name__
+    moduly = {"OcrEngine": OcrEngine, "SoftwareBitmap": SoftwareBitmap, "BitmapPixelFormat": BitmapPixelFormat,
+              "BitmapAlphaMode": BitmapAlphaMode, "DataWriter": DataWriter}
+    try:
+        for znacka in ("en-US", "en-GB"):
+            engine = OcrEngine.try_create_from_language(Language(znacka))
+            if engine is not None:
+                cteni = WindowsOcr(engine, znacka, moduly)
+                cteni(np.zeros((60, 240, 3), dtype=np.uint8))       # první čtení trvá déle – ať to není až ve hře
+                return cteni, "Windows OCR (%s)" % znacka
+    except Exception as e:
+        return None, "nejde spustit (%s)" % repr(e)[:80]
+    return None, "chybí angličtina pro čtení textu"
+
+
+class RapidLeny:
+    """RapidOCR se načte až při prvním čtení – když čte Windows OCR, nezabírá procesor ani paměť."""
+
+    def __init__(self, vytvor):
+        self._vytvor = vytvor
+        self._ocr = None
+
+    def __call__(self, *a, **k):
+        k.pop("zvetseni", None)         # jen pro Windows OCR
+        if self._ocr is None:
+            self._ocr = self._vytvor()
+        return self._ocr(*a, **k)
+
+
+class CteniSZalohou:
+    """Windows OCR, a když selže (výjimka), RapidOCR. Prázdný výsledek je v pořádku (žádný titulek) a nezkouší se znovu.
+    Po 3 chybách za sebou se Windows OCR vypne a čte už jen RapidOCR."""
+    nazev = "Windows OCR"
+
+    def __init__(self, rychle, zaloha):
+        self.rychle = rychle
+        self.zaloha = zaloha
+        self.chyb = 0
+
+    def __call__(self, obraz, use_cls=False, zvetseni=1.0, **kw):
+        if self.rychle is not None:
+            try:
+                vysledek = self.rychle(obraz, use_cls=use_cls, zvetseni=zvetseni)
+                self.chyb = 0
+                return vysledek
+            except Exception as e:
+                self.chyb += 1
+                sys.stderr.write("Windows OCR selhal (%d): %r\n" % (self.chyb, e))
+                sys.stderr.flush()
+                if self.chyb >= 3:
+                    self.rychle = None
+        return self.zaloha(obraz, use_cls=use_cls, **kw)
+
+
 def cti_telefon(ocr, obraz, box, k_pevne=None):
     """Výřez kolem telefonu v plném rozlišení: řádky v bodech celého snímku se sklonem a vzorky jasu."""
     h, w = obraz.shape[:2]
@@ -709,6 +867,8 @@ def main():
     p.add_argument("--jen-cteni", action="store_true", help="čtení obrazu bez načítání překladového modelu")
     p.add_argument("--jen-preklad", action="store_true", help="samostatný překladač titulků bez OCR a okna")
     p.add_argument("--okna", action="store_true", help="(Mac) vypsat okna na obrazovce a skončit")
+    p.add_argument("--ocr-info", action="store_true",
+                   help="vypíše „OCR<tab>popis“ čtečky textu (Windows OCR, nebo proč se nepoužije) a skončí")
     p.add_argument("--jazyk", default="cs")
     p.add_argument("--okno", default="", help="část titulku okna s obrazem hry; bez toho běží ukázka")
     p.add_argument("--zaznam", default="", help="složka pro snímky hry (ladění); bez toho se nic neukládá")
@@ -743,19 +903,34 @@ def main():
                 ven("CHYBA", repr(e).replace("\t", " ").replace("\n", " ")[:200])
         return
 
-    from rapidocr_onnxruntime import RapidOCR
-    # delší strana nejvýš 1280 bodů: čtení pásu s titulky pak trvá asi pětinu sekundy
-    if a.vedlejsi:
-        try:
-            # telefon ve hře: 4 vlákna (dřív 2 – čtení displeje trvalo 4–8 s; titulky při otevřeném telefonu skoro stojí)
-            ocr = RapidOCR(det_limit_side_len=1280, det_limit_type="max", intra_op_num_threads=4, inter_op_num_threads=1)
-        except TypeError:
-            ocr = RapidOCR(det_limit_side_len=1280, det_limit_type="max")
-    else:
-        ocr = RapidOCR(det_limit_side_len=1280, det_limit_type="max")
-    if a.rozbor:
-        rozbor(ocr)
+    rezim_ocr = os.environ.get("TITULKY_OCR", "auto").strip().lower()      # „rapid“ = jen RapidOCR (nastavení programu)
+    if a.ocr_info:
+        _, popis = zkus_windows_ocr()
+        ven("OCR", popis)
         return
+
+    def vytvor_rapid():
+        from rapidocr_onnxruntime import RapidOCR
+        # delší strana nejvýš 1280 bodů: čtení pásu s titulky pak trvá asi pětinu sekundy
+        if a.vedlejsi:
+            try:
+                # telefon ve hře: 4 vlákna (dřív 2 – čtení displeje trvalo 4–8 s; titulky při otevřeném telefonu skoro stojí)
+                return RapidOCR(det_limit_side_len=1280, det_limit_type="max", intra_op_num_threads=4, inter_op_num_threads=1)
+            except TypeError:
+                return RapidOCR(det_limit_side_len=1280, det_limit_type="max")
+        return RapidOCR(det_limit_side_len=1280, det_limit_type="max")
+
+    rapid = RapidLeny(vytvor_rapid)
+    if a.rozbor:
+        rozbor(rapid)       # rozbor snímků vždy RapidOCR (rámečky písmen)
+        return
+    # Windows OCR (rychlé, desítky ms) pro titulky a telefon, když je v systému angličtina pro čtení textu;
+    # jinak a při chybě RapidOCR. Menu hry zůstává na RapidOCR (zmenšený snímek, drobné písmo).
+    win, popis_ocr = (None, "RapidOCR (vypnuto v nastavení)") if rezim_ocr == "rapid" else zkus_windows_ocr()
+    if win is None and rezim_ocr != "rapid":
+        popis_ocr = "RapidOCR (Windows OCR: %s)" % popis_ocr
+    ocr = CteniSZalohou(win, rapid) if win is not None else rapid
+    ven("OCR", popis_ocr)
     if not a.model:
         p.error("chybí --model")
     prekladac = None if a.jen_cteni else Prekladac(a.model, a.jazyk)
@@ -791,7 +966,7 @@ def main():
                 krok = max(1, (w + 959) // 960)
                 mensi = posledni[:int(h * 0.6):krok, ::krok]
                 sedy = mensi.mean(axis=2)
-                vysledek, _ = ocr(np.ascontiguousarray(mensi), use_cls=False)
+                vysledek, _ = rapid(np.ascontiguousarray(mensi), use_cls=False)
                 radky = []
                 for ctyruhelnik, text, jistota in (vysledek or []):
                     if jistota < 0.5:
@@ -876,7 +1051,7 @@ def main():
                     ven("STEJNE")
                     continue
                 t0 = time.time()
-                vysledek, _ = ocr(np.ascontiguousarray(vyrez), use_cls=False)
+                vysledek, _ = ocr(np.ascontiguousarray(vyrez), use_cls=False, zvetseni=ZVETSENI_TITULKU)
                 ms = int((time.time() - t0) * 1000)
                 radky = []
                 for ctyruhelnik, text, jistota in (vysledek or []):

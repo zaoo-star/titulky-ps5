@@ -405,6 +405,8 @@ private class Aplikace {
     private val rPs5 = StavRadek()
     private val rPreklad = StavRadek()
     private val rHra = StavRadek()
+    /** Čtečka textu: Windows OCR (rychlé), nebo RapidOCR; chybí-li angličtina pro čtení textu, návod. */
+    private val rOcr = StavRadek()
     private val rVystup = StavRadek()
     private val rCteni = StavRadek()
     private val rTitulek = StavRadek()
@@ -427,6 +429,7 @@ private class Aplikace {
         okno.minimumSize = Dimension(760, 520)
         okno.setLocationRelativeTo(null)
         obnovDomu()
+        OcrStav.zjisti { SwingUtilities.invokeLater { obnovDomu() } }
         Timer(1000) { hlidejOkno() }.start()
         // ověřit uložený klíč DeepL (zbytek znaků do Nastavení), bez čekání
         if (DeeplPc.ma()) thread(isDaemon = true) { DeeplPc.over(); SwingUtilities.invokeLater { radky.forEach { it.obnov() } } }
@@ -543,7 +546,7 @@ private class Aplikace {
     // ---- Domů ----
 
     private fun domu(): JComponent {
-        val karta = Karta().apply { listOf(rPouziti, rPovoleni, rOkno, rPs5, rPreklad, rHra, rVystup, rCteni, rTitulek).forEach { add(it) } }
+        val karta = Karta().apply { listOf(rPouziti, rPovoleni, rOkno, rPs5, rPreklad, rHra, rOcr, rVystup, rCteni, rTitulek).forEach { add(it) } }
         return stranka(
             velkyStav.vlevo(),
             Box.createVerticalStrut(10),
@@ -623,6 +626,7 @@ private class Aplikace {
         }
 
         obnovPreklad(s, pripravuje, pripraveno)
+        obnovOcr()
 
         // výstup
         val nazevVystupu = Nastaveni.VYSTUPY.firstOrNull { it.first == nast.vystup }?.second ?: Os.text("Pruh na PC")
@@ -643,6 +647,34 @@ private class Aplikace {
             "Chybí příprava", "Čeká na okno hry", "Chyba", "Čeká na zapnutí PS5", "Čeká na PS5" -> B.WARN
             else -> B.TEXT
         }
+    }
+
+    /** Čtečka textu (jen Windows): Windows OCR je o dva řády rychlejší než RapidOCR, potřebuje ale angličtinu pro čtení textu. */
+    private fun obnovOcr() {
+        val p = OcrStav.popis
+        when {
+            !Os.windows -> rOcr.nastav(B.MUTED, "")
+            !nast.rychleCteni -> rOcr.nastav(B.MUTED, "Čtení textu · jen RapidOCR (rychlé čtení vypnuto v Nastavení)")
+            p == null -> rOcr.nastav(B.MUTED, "")
+            OcrStav.windowsOcr -> rOcr.nastav(B.OK, "Čtení textu · $p · rychlé")
+            OcrStav.chybiAnglictina ->
+                rOcr.nastav(B.WARN, "Čtení textu · RapidOCR (pomalejší) · chybí angličtina pro čtení textu", "Jak zrychlit") { doplnAngl() }
+            else -> rOcr.nastav(B.MUTED, "Čtení textu · $p")
+        }
+    }
+
+    /** Návod: doplnit ve Windows angličtinu s rozpoznáváním textu a po zavření okna se stav zjistí znovu. */
+    private fun doplnAngl() {
+        OcrStav.otevriNastaveniJazyka()
+        javax.swing.JOptionPane.showMessageDialog(okno,
+            "Rychlé čtení titulků a telefonu potřebuje ve Windows jazyk „angličtina“ s rozpoznáváním textu:\n\n" +
+                "1. V okně Nastavení (otevřelo se) zvol Čas a jazyk → Jazyk.\n" +
+                "2. Přidat jazyk → English (United States).\n" +
+                "3. Nech zaškrtnuté „Rozpoznávání textu“ (ostatní funkce jazyka nejsou potřeba) a dokonči instalaci.\n\n" +
+                "Až se doinstaluje, zavři toto okno – program si to zkontroluje. Změna se projeví po dalším spuštění překladu.\n" +
+                "Bez toho program funguje dál, jen čtení textu trvá déle.",
+            "Titulky PS5", javax.swing.JOptionPane.PLAIN_MESSAGE)
+        OcrStav.zjisti { SwingUtilities.invokeLater { obnovDomu() } }
     }
 
     /** Překlad a hra – stejné řádky pro hraní na PC i čtečku pro TV. */
@@ -778,6 +810,7 @@ private class Aplikace {
         }
 
         obnovPreklad(s, pripravuje, pripraveno)
+        obnovOcr()
 
         // TV LG / Samsung podle ohlášení aplikace v TV
         val tv = nast.tvNazev.ifEmpty { "TV" }
@@ -1275,6 +1308,10 @@ private class Aplikace {
                 }
             }.also { radky += it })
             add(Radek("Příprava", { if (Nastroje.pripraveno(nast.jazyk)) "hotová" else "chybí" }) { pripravit() }.also { radky += it })
+            if (Os.windows) add(volba("Čtení textu", listOf("Rychlé (Windows OCR)", "Jen RapidOCR"), { if (nast.rychleCteni) 0 else 1 }) {
+                nast.rychleCteni = it == 0
+                restart()
+            })
         }
         val deeplKarta = Karta().apply {
             add(volba("DeepL online", listOf("Ne", "Ano", "Jen telefon"), { if (!nast.deepl) 0 else if (nast.deeplJenTelefon) 2 else 1 }) {
