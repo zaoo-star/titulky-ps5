@@ -448,7 +448,9 @@ class Ctecka(
         // Jako na Androidu od 0.97.2: s DeepL se počká na jeho překlad (nejvýš ~2,5 s) a ukáže se jen
         // jedna varianta; offline jen když DeepL nepomůže. Krátká slova ze slovníčku zůstávají offline.
         val deeplStav = java.util.concurrent.atomic.AtomicReference<Pair<Long?, Deepl.Problem?>?>(null)
-        fun translateSegments(text: String, jenZPameti: Boolean = false): List<Segment>? {
+        // předchozí repliky rozhovoru pro DeepL (věta rozdělená do dvou titulků, slang) – jen titulky, ne úkol a menu
+        val deeplKontext = cz.recaption.core.DeeplContext()
+        fun translateSegments(text: String, jenZPameti: Boolean = false, kontext: Boolean = false): List<Segment>? {
             val parts = TextLogic.segments(text).let { if (profil.prompts) TextLogic.markPrompt(it) else it }
             val bodies = parts.map { TextLogic.normalizeCase(it.body) }
             val quick = bodies.map { QuickWords.lookup(jazyk, it) }
@@ -457,7 +459,8 @@ class Ctecka(
             if (jenZPameti && pouzitDeepl) return null
             val online = if (pouzitDeepl) {
                 val t0 = System.currentTimeMillis()
-                DeeplPc.preloz(lang, ask.map { TextLogic.forTranslator(bodies[it]) }, slovnik)?.also {
+                val k = if (kontext) deeplKontext.before(TextLogic.forTranslator(bodies.joinToString(" ")), t0) else null
+                DeeplPc.preloz(lang, ask.map { TextLogic.forTranslator(bodies[it]) }, slovnik, k)?.also {
                     deeplStav.set((System.currentTimeMillis() - t0) to null)
                 } ?: run {
                     deeplStav.set(null to DeeplPc.backoff.lastProblem); null
@@ -624,6 +627,7 @@ class Ctecka(
             tracker.confirmShown(veta)
             hideAt = 0
             shown = true
+            deeplKontext.add(TextLogic.forTranslator(TextLogic.segments(veta).joinToString(" ") { TextLogic.normalizeCase(it.body) }), System.currentTimeMillis())
             // pokyny pro hráče (GTA) jen s volbou Pokyny pod titulky
             val segs = if (pokyny) all else all.filter { !it.prompt }
             val text = TextLogic.joinSegments(segs)
@@ -769,7 +773,7 @@ class Ctecka(
                                         ukazDialog(action.text, hotovo)
                                     } else {
                                         if (shown && tracker.isChanging) hide()
-                                        dialog.zadej(action.text) { translateSegments(action.text) }
+                                        dialog.zadej(action.text) { translateSegments(action.text, kontext = true) }
                                     }
                                 }
                             }

@@ -75,14 +75,14 @@ object DeeplPc {
      * [Deepl.WAIT_MS]; null = DeepL teď nepomůže (bez klíče, přestávka po chybě, síť) → offline.
      * Jména a pojmy ze slovníku hry ([slovnik]) se DeepL neposílají k překladu (jako na Androidu).
      */
-    fun preloz(jazyk: Lang, texty: List<String>, slovnik: cz.recaption.core.Glossary? = null): List<String>? {
+    fun preloz(jazyk: Lang, texty: List<String>, slovnik: cz.recaption.core.Glossary? = null, kontext: String? = null): List<String>? {
         val k = klic() ?: return null
         val cil = Deepl.target(jazyk) ?: return null
         if (texty.isEmpty() || !backoff.allowed(System.currentTimeMillis())) return null
         val b = backoff
         return try {
             val zdroje = texty.map { Deepl.source(it, slovnik?.prepare(it)) }
-            val (status, body) = http("POST", Deepl.translateUrl(k), k, Deepl.requestJson(zdroje, cil), 1500, 2500)
+            val (status, body) = http("POST", Deepl.translateUrl(k), k, Deepl.requestJson(zdroje, cil, context = kontext), 1500, 2500)
             val p = Deepl.problemFor(status)
             val vysledek = if (p == null) Deepl.parseTranslations(body, zdroje.size) else null
             if (vysledek == null) b.onProblem(p ?: Deepl.Problem.BAD_REPLY, System.currentTimeMillis()) else b.onSuccess()

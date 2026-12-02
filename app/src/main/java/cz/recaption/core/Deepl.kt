@@ -152,9 +152,11 @@ object Deepl {
      * (němčina, francouzština, italština, španělština, polština); u ostatních jazyků ho DeepL
      * tiše ignoruje (varianta „prefer_“ nikdy neskončí chybou). [source] = jazyk titulků ([SourceLang.deepl]).
      */
-    fun requestJson(texts: List<String>, target: String, source: String = "EN"): String =
+    fun requestJson(texts: List<String>, target: String, source: String = "EN", context: String? = null): String =
         "{\"text\":[" + texts.joinToString(",") { jsonStr(it) } + "],\"source_lang\":" + jsonStr(source) + ",\"target_lang\":" + jsonStr(target) +
-            ",\"formality\":\"prefer_less\",\"tag_handling\":\"xml\",\"ignore_tags\":[\"$KEEP_TAG\"],\"preserve_formatting\":true}"
+            ",\"formality\":\"prefer_less\",\"tag_handling\":\"xml\",\"ignore_tags\":[\"$KEEP_TAG\"],\"preserve_formatting\":true" +
+            // předchozí repliky rozhovoru ([DeeplContext]) – DeepL je nepřekládá ani neúčtuje, jen podle nich volí význam
+            (context?.takeIf { it.isNotBlank() }?.let { ",\"context\":" + jsonStr(it) } ?: "") + "}"
 
     /** Kolik znaků se účtuje (DeepL počítá text bez značek). */
     fun billedChars(texts: List<String>): Int = texts.sumOf { unwrap(it).length }
