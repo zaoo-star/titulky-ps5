@@ -37,6 +37,9 @@ def posli(s):
 
 t0 = time.time()
 prvni = radek()
+while prvni.startswith("OCR\t"):      # pomocník před PRIPRAVENO hlásí, jakou čtečkou čte
+    print("čtečka:", prvni.split("\t", 1)[1])
+    prvni = radek()
 print("start:", prvni, "za %.1f s" % (time.time() - t0))
 if prvni != "PRIPRAVENO":
     sys.exit(1)
