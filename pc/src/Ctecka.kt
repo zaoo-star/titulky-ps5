@@ -45,6 +45,12 @@ import kotlin.math.min
 
 private const val STALE_MS = 15_000L      // text, který stojí beze změny déle, je nápis nebo menu
 private const val HOLD_MS = 1_000L        // překlad zůstane chvíli po zmizení angličtiny, ať se dá dočíst
+/**
+ * Nejkratší doba, po kterou překlad svítí (od ukázání), než ho schová zmizelá angličtina: 1,5 s + 60 ms na znak, nejvýš 7 s.
+ * S rychlým čtením (Windows OCR, ~0,1 s) se zmizení titulku pozná za necelou sekundu místo ~3,5 s a překlad (který přijde
+ * až po angličtině) zmizel dřív, než se dal dočíst (majitel 2. 12. 2026). Nový titulek starý překlad nahradí hned jako dřív.
+ */
+private fun dobaCteni(znaku: Int) = (1_500L + 60L * znaku).coerceAtMost(7_000L)
 private const val INTERVAL_MS = 120L
 private const val TELEFON_TITULKY_MS = 3_000L  // titulky při otevřeném telefonu ve hře (procesor patří telefonu)
 /** Okno, které neexistuje: čtečka pro TV běží (TV připojená, modely načtené) a čeká na chiaki-ng. */
@@ -425,6 +431,8 @@ class Ctecka(
         val start = System.currentTimeMillis()
         var hideAt = 0L
         var shown = false
+        var shownAt = 0L
+        var shownZnaku = 0
         var steadyText = ""
         var steadySince = 0L
         // text v místě, kde hra ukazuje telefon: od kdy tam je a jaký (titulkem až po kontrole, že telefon zavřený není)
@@ -643,6 +651,7 @@ class Ctecka(
             pruh?.ukaz(segs, colors, spot, veta.replace('\n', ' '))
             val orig = veta.replace('\n', ' ')
             val prel = text.replace('\n', ' ')
+            shownAt = System.currentTimeMillis(); shownZnaku = prel.length
             stav = stav.copy(original = orig, preklad = prel)
             hlas("${stav.ms} ms  $orig  →  $prel")
         }
@@ -786,7 +795,7 @@ class Ctecka(
                             }
                             SubtitleTracker.Action.Hide -> {
                                 dialog.zrus()
-                                hideAt = now + HOLD_MS
+                                hideAt = maxOf(now + HOLD_MS, shownAt + dobaCteni(shownZnaku))
                             }
                             SubtitleTracker.Action.None -> {
                                 // Až ustálený návrat k prázdnému nebo dříve ukázanému textu ruší překlad.
