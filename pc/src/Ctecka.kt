@@ -106,7 +106,7 @@ private class Helper(python: String, script: File, model: String, lang: String, 
         // Mac: Python je uvnitř aplikace – své pomocné soubory (.pyc) nesmí zapisovat do ní (porušil by se její podpis)
         if (Os.mac) pb.environment()["PYTHONPYCACHEPREFIX"] = File(Nastroje.slozka, "pyc").path
         // Nastavení → Čtení textu: „Jen RapidOCR“ vypne rychlé čtení vestavěnou čtečkou Windows
-        if (!Nastaveni().rychleCteni) pb.environment()["TITULKY_OCR"] = "rapid"
+        pb.environment()["TITULKY_OCR"] = Nastaveni().ctenitextu
         if (errors != null) {
             errors.parentFile?.mkdirs()
             pb.redirectError(ProcessBuilder.Redirect.to(errors))
