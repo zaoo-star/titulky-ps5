@@ -184,6 +184,7 @@ object TvLookPrefs {
             is TvSettings.Change.Names -> Prefs.setColoredSpeaker(c, ch.colored)
             is TvSettings.Change.OrigSize -> Prefs.setOrigSp(c, ch.sp)
             is TvSettings.Change.TextColor -> Prefs.setTextColorIndex(c, ch.index)
+            is TvSettings.Change.Reading -> {}      // čtení textu má jen PC
         }
     }
 }

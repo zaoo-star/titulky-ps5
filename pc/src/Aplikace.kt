@@ -1183,6 +1183,16 @@ private class Aplikace {
             is TvSettings.Change.TextColor -> nast.barva = ch.index
             // barevná jména a velikost originálu PC zatím nemá
             is TvSettings.Change.Names, is TvSettings.Change.OrigSize -> return@invokeLater
+            // čtení textu z TV (přání majitele 2. 12. 2026) – jako volba v Nastavení: uložit a čtení spustit znovu
+            is TvSettings.Change.Reading -> {
+                if (!Os.windows || nast.ctenitextu == ch.mode) return@invokeLater
+                nast.ctenitextu = ch.mode
+                zapis("Čtení textu změněno z TV: ${ch.mode}")
+                radky.forEach { it.obnov() }
+                obnovDomu()
+                restart()
+                return@invokeLater
+            }
         }
         novyVzhled()
         radky.forEach { it.obnov() }

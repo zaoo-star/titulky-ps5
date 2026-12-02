@@ -60,6 +60,8 @@
       pn_vel_orig: 'Velikost originálu',
       pn_auto: 'Automaticky',
       pn_jmena: 'Jména barevně',
+      pn_cteni: 'Čtení na PC',
+      pn_cteni_hodnoty: ['Titulky i telefon rychle', 'Titulky rychle, telefon pomalu', 'Vše pomalu'],
       pn_offline: 'Změny se nepodařilo uložit',
       pn_podle_hry: 'Podle hry',
       pn_polohy: ['Přes titulky', 'Těsně nad titulkem', 'Nad oblastí čtení', 'Nahoře'],
@@ -108,6 +110,8 @@
       pn_vel_orig: 'Original size',
       pn_auto: 'Automatic',
       pn_jmena: 'Coloured names',
+      pn_cteni: 'Reading on the PC',
+      pn_cteni_hodnoty: ['Subtitles and phone fast', 'Subtitles fast, phone slow', 'Everything slow'],
       pn_offline: 'Changes could not be saved',
       pn_podle_hry: 'Like the game',
       pn_polohy: ['Over the subtitles', 'Right above the subtitle', 'Above the reading area', 'At the top'],
@@ -1251,6 +1255,8 @@
   // barvy písma jako Prefs.TEXT_COLORS v telefonu (index), okraj 0–3 jako Prefs.BAR_PADS
   var BARVY_PISMA = ['#FFFFFF', '#FFE066', '#A8F0A8', '#9FD8FF'];
   var OKRAJE = [0, 1, 2, 3];
+  // Titulky PS5 1.5.65: čtení textu na PC (core/TvSettings.READINGS) – jen když ho PC pošle
+  var CTENI = ['vse', 'titulky', 'rapid'];
   var nastaveni = null;     // volby v nabídce (z Androidu, nebo uložené v televizi)
   var zAndroidu = false;    // v tomto spojení už přišlo `nastaveni` → změny jdou rovnou do Androidu
   var cekajici = {};        // klíč → hodnota: změny, které ještě neodešly
@@ -1268,7 +1274,8 @@
       okraj: Math.round(cislo(z.okraj, 0, 3, 1)),
       barvaPisma: Math.round(cislo(z.barvaPisma, 0, BARVY_PISMA.length - 1, 0)),
       velikostOrig: VELIKOSTI.indexOf(z.velikostOrig) >= 0 ? z.velikostOrig : 0,
-      jmena: z.jmena !== false
+      jmena: z.jmena !== false,
+      cteni: CTENI.indexOf(z.cteni) >= 0 ? z.cteni : null
     };
     return n;
   }
@@ -1277,7 +1284,9 @@
   function panelRadky() {
     var r = ['pruhlednost', 'velikost', 'barvaPisma', 'okraj', 'poloha', 'original'];
     if (nastaveni && nastaveni.original) { r.push('velikostOrig'); }
-    r.push('jmena', 'vstup');
+    r.push('jmena');
+    if (nastaveni && nastaveni.cteni) { r.push('cteni'); }
+    r.push('vstup');
     return r;
   }
 
@@ -1290,6 +1299,7 @@
     if (klic === 'okraj') { return OKRAJE.indexOf(hodnota) >= 0; }
     if (klic === 'barvaPisma') { return hodnota >= 0 && hodnota < BARVY_PISMA.length && hodnota === Math.round(hodnota); }
     if (klic === 'velikostOrig') { return VELIKOSTI.indexOf(hodnota) >= 0; }
+    if (klic === 'cteni') { return CTENI.indexOf(hodnota) >= 0; }
     return false;
   }
 
@@ -1376,7 +1386,7 @@
   }
 
   var PANEL_NAZVY = { pruhlednost: 'pn_pruhlednost', velikost: 'pn_velikost', barvaPisma: 'pn_barva', okraj: 'pn_okraj',
-    poloha: 'pn_poloha', original: 'pn_original', velikostOrig: 'pn_vel_orig', jmena: 'pn_jmena', vstup: 'pn_vstup' };
+    poloha: 'pn_poloha', original: 'pn_original', velikostOrig: 'pn_vel_orig', jmena: 'pn_jmena', cteni: 'pn_cteni', vstup: 'pn_vstup' };
 
   function panelHodnota(id) {
     var n = nastaveni;
@@ -1389,6 +1399,7 @@
     if (id === 'original') { return n.original ? T.pn_ano : T.pn_ne; }
     if (id === 'velikostOrig') { return n.velikostOrig > 0 ? String(n.velikostOrig) : T.pn_auto; }
     if (id === 'jmena') { return n.jmena ? T.pn_ano : T.pn_ne; }
+    if (id === 'cteni') { return T.pn_cteni_hodnoty[CTENI.indexOf(n.cteni)] || ''; }
     return 'HDMI ' + (prijem ? prijem.hdmi : '?');
   }
 
@@ -1507,6 +1518,7 @@
     else if (id === 'poloha') { n.poloha = dalsi(POLOHY, n.poloha, krok); hodnota = n.poloha; }
     else if (id === 'velikostOrig') { n.velikostOrig = dalsi(VELIKOSTI, n.velikostOrig, krok); hodnota = n.velikostOrig; }
     else if (id === 'jmena') { n.jmena = !n.jmena; hodnota = n.jmena; }
+    else if (id === 'cteni') { n.cteni = dalsi(CTENI, n.cteni, krok); hodnota = n.cteni; }
     else { n.original = !n.original; id = 'original'; hodnota = n.original; }
     klic = id;
     if (spojeni && zAndroidu) {

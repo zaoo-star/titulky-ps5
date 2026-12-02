@@ -54,7 +54,7 @@
     neusinat();
   })();
 
-  var VERZE = '1.5.64';
+  var VERZE = '1.5.65';
   // Pořadové číslo požadavku na obraz: odpověď na starší (uživatel mezitím odešel) se zahodí.
   var obrazPokus = 0;
 

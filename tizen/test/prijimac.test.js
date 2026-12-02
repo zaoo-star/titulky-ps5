@@ -478,6 +478,21 @@ function zkus(platforma, verze, dalsi) {
       assert.strictEqual(tv.prvky.kafe.style.display, 'none', 'čtvereček zmizí s nabídkou');
       assert.strictEqual(tv.prvky.pruh.style.display, 'none', 'ukázka po zavření zmizí');
       assert.strictEqual(tv.document.body.className, 's-hra', 'Zpět v nabídce neopustí hru');
+      // Titulky PS5 1.5.65: čtení textu na PC – řádek jen když ho PC pošle, šipka pošle „zmen cteni“
+      ws.onmessage({ data: '{"typ":"nastaveni","pruhlednost":90,"velikost":22,"podleHry":true,"poloha":"tesne","original":false,"cteni":"vse"}' });
+      tv.stiskni(13);
+      var radkyC = tv.prvky.panel.children.filter(function (c) { return /pn-radek/.test(c.className); });
+      assert.strictEqual(radkyC.length, 9, 's čtením z PC o řádek víc');
+      assert.ok(/Subtitles and phone fast|Titulky i telefon rychle/.test(radkyC[7].children[1].textContent), 'hodnota čtení');
+      for (var c7 = 0; c7 < 7; c7++) { tv.stiskni(40); }
+      tv.stiskni(39);
+      zmeny = tv.odeslano.filter(function (z) { return z.typ === 'zmen'; });
+      assert.strictEqual(zmeny[zmeny.length - 1].klic + '=' + zmeny[zmeny.length - 1].hodnota, 'cteni=titulky');
+      tv.stiskni(platforma === 'tizen' ? 10009 : 461);
+      ws.onmessage({ data: '{"typ":"nastaveni","pruhlednost":90,"velikost":22,"podleHry":true,"poloha":"tesne","original":false,"cteni":"nesmysl"}' });
+      tv.stiskni(13);
+      assert.strictEqual(tv.prvky.panel.children.filter(function (c) { return /pn-radek/.test(c.className); }).length, 8, 'neznámé čtení = bez řádku');
+      tv.stiskni(platforma === 'tizen' ? 10009 : 461);
       // stav z Androidu (od 1.5.0): body s tečkou pod řádkem „ReCaption · připojeno“; HDMI jen při potížích se vstupem (od 1.5.16)
       ws.onmessage({ data: JSON.stringify({ typ: 'stav', radky: [{ barva: 'pozor', text: 'PS5-151 · bez obrazu' }, { barva: 'zla', text: 'Čeština' }] }) });
       var st = tv.prvky.hlaseni.children;

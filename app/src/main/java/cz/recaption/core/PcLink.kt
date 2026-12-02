@@ -225,6 +225,8 @@ sealed class PcMessage {
     /** Překlad telefonu přímo přes text: odstavce na svých místech, [px] = písmo na obrazovce 1080. */
     data class PhoneOver(val items: List<Pair<String, FloatArray>>, val px: Int, val beside: Boolean) : PcMessage()
     object Hello : PcMessage()
+    /** Nastavení z PC (`nastaveni`); Android TV z něj bere jen čtení textu na PC ([TvSettings.READINGS], null = PC ho neposílá). */
+    data class Settings(val reading: String?) : PcMessage()
 
     companion object {
         private const val MAX_TEXT = 4000
@@ -238,6 +240,7 @@ sealed class PcMessage {
                 ?.map { ((it as? Number)?.toFloat() ?: return null).coerceIn(0f, 1f) }?.toFloatArray()
             return when (m["typ"]) {
                 "vitej" -> Hello
+                "nastaveni" -> Settings((m["cteni"] as? String)?.takeIf { it in TvSettings.READINGS })
                 "skryj" -> Hide((m["id"] as? Number)?.toLong() ?: 0)
                 "ukaz" -> {
                     val id = (m["id"] as? Number)?.toLong() ?: 0
@@ -281,11 +284,14 @@ sealed class PcMessage {
         /** Odpověď po ukázání / schování (jako aplikace v TV) – PC podle ní nic nečeká, ale vidí, že TV žije. */
         fun done(id: Long) = "{\"typ\":\"hotovo\",\"id\":$id}"
 
+        /** Žádost TV o změnu čtení textu na PC (jako `zmen` z aplikace v TV LG / Samsung, [TvSettings.parse]). */
+        fun readingChange(mode: String) = "{\"typ\":\"zmen\",\"klic\":\"cteni\",\"hodnota\":${TvSender.json(mode)}}"
+
         /**
          * Verze, kterou se Android TV ohlásí PC: PC podle ní volí tvar zpráv (telefon přes text od 1.5.28, obrázky 1.5.24…,
          * [TvSender.PHONE_OVER_TV]). Odpovídá aplikaci pro TV LG/Samsung (`webos/obchod/app/appinfo.json`), kterou tu napodobujeme.
          */
-        const val RECEIVER_VERSION = "1.5.64"
+        const val RECEIVER_VERSION = "1.5.65"
 
         /** Ohlášení po připojení (jako `pripojeno` z aplikace v TV, [TvAnnounce]). */
         fun announce(model: String, version: String) =

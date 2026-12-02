@@ -12,6 +12,8 @@ package cz.recaption.core
  *    jednorázově spustí/nespustí zkušební volby proti spořiči v TV - ne kolečkem v televizi, staré TV je přeskočí)
  *    po připojení a po každé změně (z telefonu i z televize),
  *  - televize → Android `{"typ":"zmen","klic":"pruhlednost","hodnota":80}`.
+ *  - Titulky PS5 (2. 12. 2026): PC posílá i `"cteni":"vse"` (čtečka textu na PC: [READINGS]) a TV ji smí změnit
+ *    `{"typ":"zmen","klic":"cteni","hodnota":"titulky"}`. Android v telefonu volbu nemá a změnu ignoruje.
  *
  * Bezpečnost: zprávy chodí jen od televize v domácí síti (TvSender jiné adresy odmítne) a měnit jdou
  * jen tyhle volby vzhledu a jen na hodnoty, které nabízí i telefon. Nic jiného (účty, klíče, párování,
@@ -43,19 +45,25 @@ object TvSettings {
         data class OrigSize(val sp: Int) : Change()
         /** Barva textu – index do Prefs.TEXT_COLORS (bílá, žlutá, zelená, modrá). */
         data class TextColor(val index: Int) : Change()
+        /** Čtení textu na PC – jedna z [READINGS] (jen PC; Android ji ignoruje). */
+        data class Reading(val mode: String) : Change()
     }
+
+    /** Čtení textu na PC (Titulky PS5 pro PC, `Nastaveni.ctenitextu`): Windows OCR u titulků i telefonu / jen titulky / jen RapidOCR. */
+    val READINGS = listOf("vse", "titulky", "rapid")
 
     const val PADS = 4
     const val COLORS = 4
 
     fun message(opacity: Int, textSize: Int, matchSize: Boolean, position: ScreenLayout.Position, showOriginal: Boolean,
                 pad: Int = 1, coloredNames: Boolean = true, origSp: Int = 0, colorIndex: Int = 0,
-                sporicLuna: Boolean = true, sporicVideo: Int = 0): String {
+                sporicLuna: Boolean = true, sporicVideo: Int = 0, reading: String? = null): String {
         val pos = POSITIONS.entries.firstOrNull { it.value == position }?.key ?: "vlastni"
         return "{\"typ\":\"nastaveni\",\"pruhlednost\":$opacity,\"velikost\":$textSize,\"podleHry\":$matchSize," +
             "\"poloha\":\"$pos\",\"original\":$showOriginal,\"okraj\":${pad.coerceIn(0, PADS - 1)},\"jmena\":$coloredNames," +
             "\"velikostOrig\":$origSp,\"barvaPisma\":${colorIndex.coerceIn(0, COLORS - 1)}," +
-            "\"sporicLuna\":$sporicLuna,\"sporicVideo\":${sporicVideo.coerceIn(0, 2)}}"
+            "\"sporicLuna\":$sporicLuna,\"sporicVideo\":${sporicVideo.coerceIn(0, 2)}" +
+            (reading?.takeIf { it in READINGS }?.let { ",\"cteni\":\"$it\"" } ?: "") + "}"
     }
 
     /** Žádost televize o změnu; null = není to žádost, neznámá volba nebo nepovolená hodnota. */
@@ -73,6 +81,7 @@ object TvSettings {
             "jmena" -> (v as? Boolean)?.let { Change.Names(it) }
             "velikostOrig" -> (v as? Long)?.toInt()?.takeIf { it == 0 || it in TEXT_SIZES }?.let { Change.OrigSize(it) }
             "barvaPisma" -> (v as? Long)?.toInt()?.takeIf { it in 0 until COLORS }?.let { Change.TextColor(it) }
+            "cteni" -> (v as? String)?.takeIf { it in READINGS }?.let { Change.Reading(it) }
             else -> null
         }
     }

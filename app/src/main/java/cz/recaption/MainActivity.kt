@@ -191,6 +191,7 @@ class MainActivity : Activity() {
     /** Titulky PS5: stav „Překlad z PC“ při posledním vykreslení (Domů se obnoví při změně). */
     private var lastPc = PcReceiverService.State.OFF
     private var lastPcShown = 0
+    private var lastPcReading: String? = null
     private var lastPcPair: cz.recaption.core.PcWake.Reply? = null
 
     private val ticker = object : Runnable {
@@ -216,6 +217,7 @@ class MainActivity : Activity() {
                 (section == Section.HOME && (lastTv != TranslatorService.tvConnected || lastTvSeen != (TvSender.lastSeen?.at ?: 0L) ||
                     lastGuess != Prefs.gameGuess(this@MainActivity) || lastProbe != Ps5Probe.state ||
                     lastPc != PcReceiverService.state || lastPcShown != PcReceiverService.shownCount ||
+                    lastPcReading != PcReceiverService.pcReading ||
                     lastPcPair != PcReceiverService.pairRequest))
             // náhled obrazu z PlayStationu se obnovuje každé 3 s (ne když uživatel zrovna píše)
             // (jen na stránce Konzole – Domů náhled nemá a překreslovat ho každé 3 s bylo zbytečné)
@@ -1554,6 +1556,7 @@ class MainActivity : Activity() {
     private fun pcHome() {
         lastPc = PcReceiverService.state
         lastPcShown = PcReceiverService.shownCount
+        lastPcReading = PcReceiverService.pcReading
         lastPcPair = PcReceiverService.pairRequest
         val on = PcReceiverService.state != PcReceiverService.State.OFF
         val overlayOk = SubtitleOverlay.canShow(this)
@@ -1607,6 +1610,17 @@ class MainActivity : Activity() {
         }
         if (PcReceiverService.state == PcReceiverService.State.CONNECTED)
             line(Theme.MUTED, "Titulky z PC · ${PcReceiverService.shownCount}", "pccount")
+        // čtení textu na PC jde přepnout i z TV (přání majitele 2. 12. 2026) – jen když ho PC posílá (od Titulky PS5 pro PC 2. 12.)
+        PcReceiverService.pcReading?.let { r ->
+            val modes = cz.recaption.core.TvSettings.READINGS
+            val labels = listOf("Titulky i telefon rychle", "Titulky rychle, telefon pomalu", "Vše pomalu (RapidOCR)")
+            line(Theme.ACCENT, "Čtení textu na PC · " + labels[modes.indexOf(r).coerceAtLeast(0)], "pcread") {
+                choose("Čtení textu na PC", labels, modes.indexOf(r)) { i ->
+                    PcReceiverService.sendReading(modes[i])
+                    toast("Čtení na PC se přepíná – překlad se na pár sekund přeruší")
+                }
+            }
+        }
         // PC nemá PS5 spárovanou: klíče PS5 se pošlou až po potvrzení (jen tomuto PC, pak už samo)
         PcReceiverService.pairRequest?.let { r ->
             line(Theme.WARN, "${r.name} · PS5 nespárovaná", "pcpair")
@@ -4204,6 +4218,6 @@ class MainActivity : Activity() {
 }
 
 object BuildInfo {
-    const val VERSION = "verze 1.3-z12"
+    const val VERSION = "verze 1.3-z13"
     const val VERSION_CODE = 329
 }

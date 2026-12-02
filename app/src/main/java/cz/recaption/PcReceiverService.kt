@@ -60,6 +60,20 @@ class PcReceiverService : Service() {
             try { DiagLog.add("PC|spárování PS5 posláno do PC $name") } catch (_: Throwable) {}
         }
 
+        /**
+         * Čtení textu na PC ([cz.recaption.core.TvSettings.READINGS]: „vse“, „titulky“, „rapid“) podle poslední zprávy
+         * `nastaveni` z PC; null = nepřipojeno nebo starší PC, které volbu neposílá (pak se na Domů neukáže).
+         */
+        @Volatile var pcReading: String? = null
+            private set
+        @Volatile private var link: WsClient? = null
+
+        /** Požádá PC o jiné čtení textu (přání majitele 2. 12. 2026: přepínat i z TV). PC volbu uloží a čtení restartuje. */
+        fun sendReading(mode: String) {
+            val c = link ?: return
+            Thread({ try { c.send(PcMessage.readingChange(mode)) } catch (_: Throwable) {} }, "tp-pc-cteni").apply { isDaemon = true; start() }
+        }
+
         /** Jméno PC z odpovědi na povel (jen pro Domů). */
         @Volatile var pcName: String? = null
             private set
@@ -131,6 +145,7 @@ class PcReceiverService : Service() {
             val c = PcFinder.find(Prefs.pcAddress(this), stop = { !running })
             if (c == null) { sleep(5000); continue }
             client = c
+            link = c
             pcAddress = c.address
             Prefs.setPcAddress(this, c.address)
             state = State.CONNECTED
@@ -151,7 +166,7 @@ class PcReceiverService : Service() {
                     handle(m, c)
                 }
             } catch (_: Throwable) {}
-            c.close(); client = null
+            c.close(); client = null; link = null; pcReading = null
             overlay?.hide(); overlay?.hideObjective(); overlay?.hidePhone()
             speech?.stop()
             if (running) { log("spojení s PC se ztratilo, hledám znovu"); sleep(2000) }
@@ -189,6 +204,7 @@ class PcReceiverService : Service() {
                 o.showPhoneOver(m.items, m.px / 1080f, side, m.beside)
             }
             PcMessage.Hello -> {}
+            is PcMessage.Settings -> pcReading = m.reading
         }
     }
 

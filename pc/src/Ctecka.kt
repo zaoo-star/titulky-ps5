@@ -428,6 +428,8 @@ class Ctecka(
     private fun smycka(helper: Helper, sender: TvSender?, demo: Boolean, telHelper: Helper?,
                        dialogHelper: Helper, dialog: DialogPreklady<List<Segment>?>) {
         val tracker = SubtitleTracker(hideAfterEmpty = 3, fastComplete = true)
+        // čtení textu se mění jen s restartem čtení – stačí přečíst jednou; posílá se TV, aby ho šlo přepnout i z ní
+        val cteniRezim = if (Os.windows) Nastaveni().ctenitextu else null
         val start = System.currentTimeMillis()
         var hideAt = 0L
         var shown = false
@@ -683,7 +685,8 @@ class Ctecka(
                 // volby vzhledu pro nabídku OK v TV (posílá se jen změna) a stav vlevo nahoře každé 2 s
                 val v = vzhled()
                 sender.sendSettings(TvSettings.message(v.pozadi, if (v.pismo > 0) v.pismo else 22, v.pismo == 0, v.poloha.tv, v.original,
-                    pad = v.okraj, colorIndex = Nastaveni.BARVY.indexOfFirst { it.second == (v.barva.rgb and 0xFFFFFF) }.coerceAtLeast(0)))
+                    pad = v.okraj, colorIndex = Nastaveni.BARVY.indexOfFirst { it.second == (v.barva.rgb and 0xFFFFFF) }.coerceAtLeast(0),
+                    reading = cteniRezim))
                 if (now - statusAt > 2000) { statusAt = now; sender.sendStatus(TvSender.statusMessage(stavTv())) }
             }
             // otevřený telefon ve hře: titulky se čtou jen 3 s po minulém čtení – jinak čtení spodní třetiny (bubliny telefonu)
