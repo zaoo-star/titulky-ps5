@@ -66,8 +66,8 @@ class Nastaveni(private val soubor: File = File(Nastroje.slozka, "aplikace.prope
     /** DeepL jen pro telefon ve hře (titulky offline) – šetří bezplatný limit znaků DeepL. */
     var deeplJenTelefon: Boolean get() = text("deeplTelefon", "false") == "true"; set(v) = nastav("deeplTelefon", v)
     /** Rychlé čtení textu vestavěnou čtečkou Windows (kdykoli je v systému angličtina pro čtení textu); vypnuto = jen RapidOCR. */
-    /** Kde čte rychlá čtečka Windows OCR: "titulky" (výchozí), "vse" (i telefon) nebo "rapid" (nikde, jen RapidOCR). */
-    var ctenitextu: String get() = text("ctenitextu", "titulky").takeIf { it in listOf("titulky", "vse", "rapid") } ?: "titulky"; set(v) = nastav("ctenitextu", v)
+    /** Kde čte rychlá čtečka Windows OCR: "vse" (výchozí, i telefon), "titulky" (jen titulky) nebo "rapid" (nikde, jen RapidOCR). */
+    var ctenitextu: String get() = text("ctenitextu", "vse").takeIf { it in listOf("titulky", "vse", "rapid") } ?: "vse"; set(v) = nastav("ctenitextu", v)
     /** Záznam hry pro ladění (snímky + co se četlo) do `zaznamy\pc-<čas>\`. */
     var zaznamHry: Boolean get() = text("zaznamHry", "false") == "true"; set(v) = nastav("zaznamHry", v)
     /** Nezhasínat počítač při překladu (počítač neusne, displej nezhasne) – výchozí vypnuto, viz [Nezhasinat]. */

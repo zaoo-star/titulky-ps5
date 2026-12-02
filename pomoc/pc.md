@@ -31,11 +31,11 @@ Na stránce **Domů**:
 
 - **Překlad · chybí → Připravit** – stáhne překladový model pro zvolený jazyk (asi minuta).
 - **chiaki-ng · chybí → Stáhnout** – program pro Remote Play, přes který se počítač k PS5 připojí (asi 120 MB).
-- **Čtení textu · chybí angličtina pro čtení textu → Jak zrychlit** (jen Windows, nepovinné) – program čte titulky ve hře
+- **Čtení textu · chybí angličtina pro čtení textu → Jak zrychlit** (jen Windows, nepovinné) – program čte titulky a telefon ve hře
   vestavěnou čtečkou Windows (desítky milisekund; bez ní jde o sekundy). Potřebuje ve Windows jazyk **English (United States)**
   s volbou **Rozpoznávání textu**: Nastavení → Čas a jazyk → Jazyk → Přidat jazyk. Tlačítko otevře nastavení a ukáže kroky;
-  po doplnění se stav zkontroluje znovu a čtení se změní po dalším spuštění překladu. Telefon ve hře čte zatím RapidOCR (s Windows OCR bubliny skákaly; jde zapnout v Nastavení → Čtení textu). Bez angličtiny čte program
-  všechno pomalejší čtečkou RapidOCR jako dřív. Vypnout rychlé čtení jde v Nastavení → **Čtení textu → Jen RapidOCR** (nebo „i telefon“).
+  po doplnění se stav zkontroluje znovu a čtení se změní po dalším spuštění překladu. Překlad telefonu se při rychlém čtení ukáže až poté, co se obsah konverzace asi 1,2 s nemění (hra přidává zprávy postupně).
+  Bez angličtiny čte program všechno pomalejší čtečkou RapidOCR jako dřív. Vypnout rychlé čtení jde v Nastavení → **Čtení textu → Jen RapidOCR** (nebo „i telefon“).
 
 <a id="ctecka"></a>
 ## 4. Čtečka pro TV

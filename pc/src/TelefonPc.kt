@@ -43,6 +43,8 @@ internal class TelefonPc(
     private var tracker = PhoneTracker()
     private var checkAt = 0L
     private var readAt = 0L
+    /** Od kdy se rychle čtený obsah už ukázaného panelu mění a čeká na ustálení (0 = nečeká). */
+    private var holdAt = 0L
     private var grid: IntArray? = null
     private var diag = ""
     private val words = HashMap<String, String>()
@@ -179,7 +181,7 @@ internal class TelefonPc(
         // beze změny obrazu displeje se znovu čte až po 15 s (dřív po 3 s – čtení trvalo 5–10 s, takže telefon četl pořád
         // dokola a zdržoval nový obsah i titulky; záznam majitele 26. 11. 2026); změna displeje (nová zpráva, posun) hned
         // tolerance 20 (ne 10): telefon v ruce se při chůzi a dechu houpe a mřížka 6 × 6 se mění o ~10, nová bublina o víc
-        if (!PhoneScreen.changed(prev, g, ZMENA_DISPLEJE) && !tracker.waiting && now - readAt < CTENI_BEZ_ZMENY_MS) return
+        if (!PhoneScreen.changed(prev, g, ZMENA_DISPLEJE) && !tracker.waiting && holdAt == 0L && now - readAt < CTENI_BEZ_ZMENY_MS) return
         readAt = now
         val crop = helper.telefon(z) ?: return
         val S = PhoneScreen
@@ -193,7 +195,19 @@ internal class TelefonPc(
         val (paras, changed) = tracker.update(read0?.paragraphs ?: emptyList())
         d("TELEFON cteni radku=${crop.lines.size} odstavcu=${read0?.paragraphs?.size ?: 0} " +
             (if (read0 == null) "nic" else if (changed) "nove" else if (tracker.waiting) "ceka" else "stejne") + " (${crop.ms} ms)")
-        if (!changed) {
+        // Rychlé čtení (Windows OCR, desítky ms): hra přidává zprávy do otevřené konverzace postupně (7 → 17 řádků za ~14 s)
+        // a každý přírůstek by se hned překládal znovu – panel by „skákal“ (majitel 2. 12. 2026). Už ukázaný panel se proto
+        // mění až po [DEBOUNCE_MS] beze změny obsahu; první zobrazení zůstává okamžité. Pomalé čtení (RapidOCR) nečeká.
+        val rychle = crop.ms < RYCHLE_CTENI_MS
+        if (!shown || !rychle) holdAt = 0L
+        val vypust = holdAt > 0L && shown && !changed && now - holdAt >= DEBOUNCE_MS
+        if (changed && shown && rychle) {
+            holdAt = now
+            log("TELEFON obsah se mění – překlad počká, až se ustálí")
+            return
+        }
+        if (vypust) holdAt = 0L
+        if (!changed && !vypust) {
             // konverzace se ustálila → „…“ pryč
             if (shown && loading.read(false, tracker.waiting, now)) znovu(pismo, pozadi, send)
             // týž obsah, telefon se jen pohnul: stejný překlad na nové místo (TV ho nesleduje sama)
@@ -293,6 +307,9 @@ internal class TelefonPc(
     private companion object {
         const val CTENI_BEZ_ZMENY_MS = 15_000L
         const val ZMENA_DISPLEJE = 20
+        /** Čtení rychlejší než tohle = Windows OCR; obsah se ukáže po [DEBOUNCE_MS] beze změny. */
+        const val RYCHLE_CTENI_MS = 700L
+        const val DEBOUNCE_MS = 1200L
         /** Nadpisy oddílů seznamu zpráv v telefonu – nepřekládají se ani neukazují. */
         val ODDIL = Regex("(?i)(suggested|messages|contacts|recent|favorites)")
     }

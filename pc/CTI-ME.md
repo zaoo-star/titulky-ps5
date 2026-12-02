@@ -275,7 +275,7 @@ Změny jen ve složce `pc` nemění verzi aplikace a commitují se s `[skip ci]`
 ## Čtení textu: Windows OCR a RapidOCR (od 2. 12. 2026)
 
 `cteni.py` čte titulky (`CTI`) a telefon (`TELEFON`) **vestavěnou čtečkou Windows** (`Windows.Media.Ocr`, třída `WindowsOcr`,
-přes pip balíčky `winrt-*`, v `pc.yml` do `app\python`) (výchozí **jen titulky**; telefon `--vedlejsi` jen v režimu „vse“), když je v systému jazyk en-US / en-GB s rozpoznáváním textu.
+přes pip balíčky `winrt-*`, v `pc.yml` do `app\python`) (výchozí „vse“ = titulky i telefon `--vedlejsi`; „titulky“ = telefon na RapidOCR), když je v systému jazyk en-US / en-GB s rozpoznáváním textu.
 Měření majitele (2. 12. 2026, hra běží, stream z PS5): titulek 19–40 ms proti 6,5 s u RapidOCR, telefon 69 ms proti 5–8 s,
 stejná přesnost (Windows má lepší mezery, RapidOCR lépe čte uříznutý první řádek). Titulky se čtou zvětšené 1,5× (`ZVETSENI_TITULKU`;
 1× jednou spletlo tečku). Řádky Windows se převádějí na čtyřúhelníky jako z RapidOCR (`radky_z_slov`: sklon z přímky středů
@@ -290,8 +290,10 @@ slov, dlouhá mezera rozdělí titulek od nápovědy tlačítka); jistota je vž
   (do `zaznam.txt` jako „Čtení textu: …“).
 - **Test:** `pc/test_windows_ocr.py` (převod řádků, záloha) běží i v CI přibaleným Pythonem; Windows OCR samotný se v CI nečte
   (na běhovém stroji nemusí být angličtina).
-- **Telefon zpět na RapidOCR (2. 12. 2026, večer):** v GTA s Windows OCR u **telefonu** bubliny „skákaly“ (jako by se pořád
-  překládalo), s RapidOCR ne, jen pomalu. Nastavení „Čtení textu“ má tři volby (`Nastaveni.ctenitextu`, proměnná
-  `TITULKY_OCR`): `titulky` (výchozí – Windows OCR jen u titulků; **u titulků zatím neotestované v hře**), `vse` (i telefon),
-  `rapid`. Příčina skákání u telefonu není zjištěná (chybí záznam) – tipuju, že rychlé čtení zachytí rozepsané bubliny a
-  sledovač telefonu je stavěný na pomalé čtení; chce to ustálení (stejné čtení 2× po sobě) nebo záznam `zaznam.txt`.
+- **Telefon s Windows OCR (2. 12. 2026, večer):** při první zkoušce v GTA telefon „skákal“. Dvě možné příčiny, nerozlišené (chybí
+  `zaznam.txt` z té hry): (a) hra přidává zprávy do otevřené konverzace postupně (`PhoneLoading`: 7 → 17 řádků za ~14 s) a rychlé
+  čtení každý přírůstek hned překládalo; (b) Windows OCR čte drobné písmo telefonu pokaždé jinak (měření `zkouska2.py`: „his“
+  → „ms“ / „njs“ / „tus“ při každém zvětšení 1–4×, RapidOCR ho čte správně). Proti (a) je v `TelefonPc.tick` odklad: už ukázaný panel
+  se při rychlém čtení (`crop.ms < RYCHLE_CTENI_MS`) mění až po `DEBOUNCE_MS` beze změny, první zobrazení je hned. (b) odklad
+  neřeší – když se skákání vrátí, vrátit telefon na RapidOCR (Nastavení → Čtení textu → „Titulky rychle“). Nastavení `ctenitextu`
+  / `TITULKY_OCR`: `vse` (výchozí), `titulky`, `rapid`. **Neotestováno ve hře.**
