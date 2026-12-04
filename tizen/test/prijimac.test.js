@@ -483,7 +483,7 @@ function zkus(platforma, verze, dalsi) {
       tv.stiskni(13);
       var radkyC = tv.prvky.panel.children.filter(function (c) { return /pn-radek/.test(c.className); });
       assert.strictEqual(radkyC.length, 9, 's čtením z PC o řádek víc');
-      assert.ok(/Subtitles and phone fast|Titulky i telefon rychle/.test(radkyC[7].children[1].textContent), 'hodnota čtení');
+      assert.ok(/Everything fast|Vše rychle/.test(radkyC[7].children[1].textContent), 'hodnota čtení');
       for (var c7 = 0; c7 < 7; c7++) { tv.stiskni(40); }
       tv.stiskni(39);
       zmeny = tv.odeslano.filter(function (z) { return z.typ === 'zmen'; });

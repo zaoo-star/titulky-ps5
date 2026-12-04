@@ -1,6 +1,7 @@
 package cz.recaption.pc
 
 import cz.recaption.core.GameScope
+import cz.recaption.core.TvSettings
 import java.awt.Color
 import java.io.File
 import java.util.Properties
@@ -66,8 +67,12 @@ class Nastaveni(private val soubor: File = File(Nastroje.slozka, "aplikace.prope
     /** DeepL jen pro telefon ve hře (titulky offline) – šetří bezplatný limit znaků DeepL. */
     var deeplJenTelefon: Boolean get() = text("deeplTelefon", "false") == "true"; set(v) = nastav("deeplTelefon", v)
     /** Rychlé čtení textu vestavěnou čtečkou Windows (kdykoli je v systému angličtina pro čtení textu); vypnuto = jen RapidOCR. */
-    /** Kde čte rychlá čtečka Windows OCR: "vse" (výchozí, i telefon), "titulky" (jen titulky) nebo "rapid" (nikde, jen RapidOCR). */
-    var ctenitextu: String get() = text("ctenitextu", "vse").takeIf { it in listOf("titulky", "vse", "rapid") } ?: "vse"; set(v) = nastav("ctenitextu", v)
+    /**
+     * Kde čte rychlá čtečka Windows OCR ([TvSettings.READINGS]): "rapid" (výchozí – nikde, jen RapidOCR), "telefon" (jen telefon),
+     * "titulky" (jen titulky), "vse" (titulky i telefon). Výchozí RapidOCR: majitel 4. 12. 2026 – rychlé čtení běžných dialogů
+     * bylo horší než pomalé (a telefon s ním skákal / četl drobné písmo s chybami).
+     */
+    var ctenitextu: String get() = text("ctenitextu", "rapid").takeIf { it in TvSettings.READINGS } ?: "rapid"; set(v) = nastav("ctenitextu", v)
     /** Záznam hry pro ladění (snímky + co se četlo) do `zaznamy\pc-<čas>\`. */
     var zaznamHry: Boolean get() = text("zaznamHry", "false") == "true"; set(v) = nastav("zaznamHry", v)
     /** Nezhasínat počítač při překladu (počítač neusne, displej nezhasne) – výchozí vypnuto, viz [Nezhasinat]. */
@@ -131,6 +136,9 @@ class Nastaveni(private val soubor: File = File(Nastroje.slozka, "aplikace.prope
         val PISMA = cz.recaption.core.TvSettings.TEXT_SIZES
         val POZADI = cz.recaption.core.TvSettings.OPACITIES
         /** Stejné barvy jako na Android TV (Prefs.TEXT_COLORS). */
+        /** Volby čtení textu v Nastavení, v pořadí nabídky (výchozí první). */
+        val CTENI = listOf("rapid" to "Vše pomalu, přesněji (RapidOCR)", "telefon" to "Dialogy pomalu, telefon rychle",
+            "titulky" to "Dialogy rychle, telefon pomalu", "vse" to "Vše rychle (Windows OCR)")
         val BARVY = listOf("Bílá" to 0xFFFFFF, "Žlutá" to 0xFFE066, "Zelená" to 0xA8F0A8, "Modrá" to 0x9FD8FF)
         val ZDROJE = listOf("chiaki" to "chiaki-ng v Titulkách PS5", "okno" to "Jiný program", "ukazka" to "Ukázková hra")
         val VYSTUPY = listOf("pc" to Os.text("Pruh na PC"), "tv" to "Jen TV", "oboje" to Os.text("PC i TV"))

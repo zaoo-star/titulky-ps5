@@ -297,3 +297,6 @@ slov, dlouhá mezera rozdělí titulek od nápovědy tlačítka); jistota je vž
   se při rychlém čtení (`crop.ms < RYCHLE_CTENI_MS`) mění až po `DEBOUNCE_MS` beze změny, první zobrazení je hned. (b) odklad
   neřeší – když se skákání vrátí, vrátit telefon na RapidOCR (Nastavení → Čtení textu → „Titulky rychle“). Nastavení `ctenitextu`
   / `TITULKY_OCR`: `vse` (výchozí), `titulky`, `rapid`. **Neotestováno ve hře.**
+- **Výchozí zpět na RapidOCR (4. 12. 2026, 1.3-z15):** majitel po hraní – rychlé čtení běžných dialogů bylo horší než pomalé.
+  `ctenitextu` / `TITULKY_OCR` má čtyři hodnoty ([TvSettings.READINGS] `vse`, `titulky`, `rapid`, `telefon`), výchozí `rapid`;
+  `telefon` = Windows OCR jen v pomocníku telefonu (`--vedlejsi`). Volba jde přepnout i z TV (Domů / nabídka OK).

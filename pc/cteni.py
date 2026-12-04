@@ -930,9 +930,11 @@ def main():
     win, popis_ocr = (None, "RapidOCR (vypnuto v nastavení)") if rezim_ocr == "rapid" else zkus_windows_ocr()
     if win is None and rezim_ocr != "rapid":
         popis_ocr = "RapidOCR (Windows OCR: %s)" % popis_ocr
-    # TITULKY_OCR: „vse“ (výchozí) = Windows OCR u titulků i telefonu, „titulky“ = jen titulky, „rapid“ = nikde
+    # TITULKY_OCR: „rapid“ (výchozí v programu) = nikde, „telefon“ = jen telefon, „titulky“ = jen titulky, „vse“ = obojí
     if win is not None and a.vedlejsi and rezim_ocr == "titulky":
         win = None          # telefon na RapidOCR (volba „jen titulky“)
+    if win is not None and not a.vedlejsi and rezim_ocr == "telefon":
+        win = None          # titulky na RapidOCR (volba „jen telefon“)
     ocr = CteniSZalohou(win, rapid) if win is not None else rapid
     ven("OCR", popis_ocr)
     if not a.model:

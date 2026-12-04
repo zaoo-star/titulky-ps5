@@ -654,9 +654,10 @@ private class Aplikace {
         val p = OcrStav.popis
         when {
             !Os.windows -> rOcr.nastav(B.MUTED, "")
-            nast.ctenitextu == "rapid" -> rOcr.nastav(B.MUTED, "Čtení textu · jen RapidOCR (rychlé čtení vypnuto v Nastavení)")
+            nast.ctenitextu == "rapid" -> rOcr.nastav(B.MUTED, "Čtení textu · RapidOCR (rychlé čtení jde zapnout v Nastavení)")
             p == null -> rOcr.nastav(B.MUTED, "")
-            OcrStav.windowsOcr -> rOcr.nastav(B.OK, "Čtení textu · $p · rychlé " + if (nast.ctenitextu == "vse") "(titulky i telefon)" else "(jen titulky, telefon RapidOCR)")
+            OcrStav.windowsOcr -> rOcr.nastav(B.OK, "Čtení textu · $p · rychle: " + when (nast.ctenitextu) {
+                "vse" -> "titulky i telefon"; "telefon" -> "jen telefon"; else -> "jen titulky" })
             OcrStav.chybiAnglictina ->
                 rOcr.nastav(B.WARN, "Čtení textu · RapidOCR (pomalejší) · chybí angličtina pro čtení textu", "Jak zrychlit") { doplnAngl() }
             else -> rOcr.nastav(B.MUTED, "Čtení textu · $p")
@@ -1318,9 +1319,8 @@ private class Aplikace {
                 }
             }.also { radky += it })
             add(Radek("Příprava", { if (Nastroje.pripraveno(nast.jazyk)) "hotová" else "chybí" }) { pripravit() }.also { radky += it })
-            if (Os.windows) add(volba("Čtení textu", listOf("Titulky rychle (Windows OCR)", "Titulky i telefon rychle (Windows OCR)", "Jen RapidOCR"),
-                { listOf("titulky", "vse", "rapid").indexOf(nast.ctenitextu) }) {
-                nast.ctenitextu = listOf("titulky", "vse", "rapid")[it]
+            if (Os.windows) add(volba("Čtení textu", Nastaveni.CTENI.map { it.second }, { Nastaveni.CTENI.indexOfFirst { c -> c.first == nast.ctenitextu } }) {
+                nast.ctenitextu = Nastaveni.CTENI[it].first
                 restart()
             })
         }

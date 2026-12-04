@@ -49,8 +49,11 @@ object TvSettings {
         data class Reading(val mode: String) : Change()
     }
 
-    /** Čtení textu na PC (Titulky PS5 pro PC, `Nastaveni.ctenitextu`): Windows OCR u titulků i telefonu / jen titulky / jen RapidOCR. */
-    val READINGS = listOf("vse", "titulky", "rapid")
+    /**
+     * Čtení textu na PC (Titulky PS5 pro PC, `Nastaveni.ctenitextu`): Windows OCR u titulků i telefonu / jen titulky / nikde
+     * (jen RapidOCR) / jen telefon (od 1.3-z15). Pořadí se nemění – TV podle něj skládá popisky; neznámou hodnotu TV přeskočí.
+     */
+    val READINGS = listOf("vse", "titulky", "rapid", "telefon")
 
     const val PADS = 4
     const val COLORS = 4

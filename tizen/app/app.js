@@ -61,7 +61,7 @@
       pn_auto: 'Automaticky',
       pn_jmena: 'Jména barevně',
       pn_cteni: 'Čtení na PC',
-      pn_cteni_hodnoty: ['Titulky i telefon rychle', 'Titulky rychle, telefon pomalu', 'Vše pomalu'],
+      pn_cteni_hodnoty: ['Vše rychle', 'Dialogy rychle, telefon pomalu', 'Vše pomalu', 'Dialogy pomalu, telefon rychle'],
       pn_offline: 'Změny se nepodařilo uložit',
       pn_podle_hry: 'Podle hry',
       pn_polohy: ['Přes titulky', 'Těsně nad titulkem', 'Nad oblastí čtení', 'Nahoře'],
@@ -111,7 +111,7 @@
       pn_auto: 'Automatic',
       pn_jmena: 'Coloured names',
       pn_cteni: 'Reading on the PC',
-      pn_cteni_hodnoty: ['Subtitles and phone fast', 'Subtitles fast, phone slow', 'Everything slow'],
+      pn_cteni_hodnoty: ['Everything fast', 'Dialogue fast, phone slow', 'Everything slow', 'Dialogue slow, phone fast'],
       pn_offline: 'Changes could not be saved',
       pn_podle_hry: 'Like the game',
       pn_polohy: ['Over the subtitles', 'Right above the subtitle', 'Above the reading area', 'At the top'],
@@ -1256,7 +1256,7 @@
   var BARVY_PISMA = ['#FFFFFF', '#FFE066', '#A8F0A8', '#9FD8FF'];
   var OKRAJE = [0, 1, 2, 3];
   // Titulky PS5 1.5.65: čtení textu na PC (core/TvSettings.READINGS) – jen když ho PC pošle
-  var CTENI = ['vse', 'titulky', 'rapid'];
+  var CTENI = ['vse', 'titulky', 'rapid', 'telefon'];   // 1.5.66: + jen telefon
   var nastaveni = null;     // volby v nabídce (z Androidu, nebo uložené v televizi)
   var zAndroidu = false;    // v tomto spojení už přišlo `nastaveni` → změny jdou rovnou do Androidu
   var cekajici = {};        // klíč → hodnota: změny, které ještě neodešly

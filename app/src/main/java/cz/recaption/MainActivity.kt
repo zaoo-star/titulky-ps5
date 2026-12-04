@@ -1613,7 +1613,8 @@ class MainActivity : Activity() {
         // čtení textu na PC jde přepnout i z TV (přání majitele 2. 12. 2026) – jen když ho PC posílá (od Titulky PS5 pro PC 2. 12.)
         PcReceiverService.pcReading?.let { r ->
             val modes = cz.recaption.core.TvSettings.READINGS
-            val labels = listOf("Titulky i telefon rychle", "Titulky rychle, telefon pomalu", "Vše pomalu (RapidOCR)")
+            // popisky v pořadí TvSettings.READINGS: vse, titulky, rapid, telefon
+            val labels = listOf("Vše rychle", "Dialogy rychle, telefon pomalu", "Vše pomalu (RapidOCR)", "Dialogy pomalu, telefon rychle")
             line(Theme.ACCENT, "Čtení textu na PC · " + labels[modes.indexOf(r).coerceAtLeast(0)], "pcread") {
                 choose("Čtení textu na PC", labels, modes.indexOf(r)) { i ->
                     PcReceiverService.sendReading(modes[i])
@@ -4218,6 +4219,6 @@ class MainActivity : Activity() {
 }
 
 object BuildInfo {
-    const val VERSION = "verze 1.3-z14"
-    const val VERSION_CODE = 331
+    const val VERSION = "verze 1.3-z15"
+    const val VERSION_CODE = 332
 }
