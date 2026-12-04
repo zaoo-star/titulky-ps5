@@ -432,9 +432,16 @@ class Ctecka(
         val cteniRezim = if (Os.windows) Nastaveni().ctenitextu else null
         val start = System.currentTimeMillis()
         var hideAt = 0L
+        /**
+         * Kdy schovat starý překlad, protože se na obrazovce objevil jiný text (0 = nečeká). Dřív se schoval hned – dlouhý titulek
+         * pak zmizel, kdykoli čtečka jednou přečetla jinak nebo doskočil druhý řádek (majitel 4. 12. 2026). Teď nejdřív po
+         * [dobaCteni]; hotový nový překlad ho nahradí dřív a ustálení zpět na stejný text odklad zruší.
+         */
+        var schovatPoZmene = 0L
         var shown = false
         var shownAt = 0L
         var shownZnaku = 0
+        var shownVeta = ""       // angličtina, jejíž překlad svítí
         var steadyText = ""
         var steadySince = 0L
         // text v místě, kde hra ukazuje telefon: od kdy tam je a jaký (titulkem až po kontrole, že telefon zavřený není)
@@ -514,7 +521,8 @@ class Ctecka(
             return if (h > 0 && json.endsWith("}")) json.dropLast(1) + ",\"hlas\":$h,\"hlasJazyk\":\"$jazyk\"}" else json
         }
 
-        fun hide() { if (shown) { shown = false; sender?.hide(); pruh?.schovej() } }
+        fun hide() { schovatPoZmene = 0L; if (shown) { shown = false; sender?.hide(); pruh?.schovej() } }
+        fun schovejPoZmene(now: Long) { if (shown && schovatPoZmene == 0L) schovatPoZmene = maxOf(now, shownAt + dobaCteni(shownZnaku)) }
 
         fun schovejUkol() { pruhUkolu?.schovej(); sender?.sendObjective(TvSender.objectiveMessage(null)) }
 
@@ -653,7 +661,7 @@ class Ctecka(
             pruh?.ukaz(segs, colors, spot, veta.replace('\n', ' '))
             val orig = veta.replace('\n', ' ')
             val prel = text.replace('\n', ' ')
-            shownAt = System.currentTimeMillis(); shownZnaku = prel.length
+            shownAt = System.currentTimeMillis(); shownZnaku = prel.length; schovatPoZmene = 0L; shownVeta = veta
             stav = stav.copy(original = orig, preklad = prel)
             hlas("${stav.ms} ms  $orig  →  $prel")
         }
@@ -791,7 +799,7 @@ class Ctecka(
                                         dialog.zrus()
                                         ukazDialog(action.text, hotovo)
                                     } else {
-                                        if (shown && tracker.isChanging) hide()
+                                        if (tracker.isChanging) schovejPoZmene(now)
                                         dialog.zadej(action.text) { translateSegments(action.text, kontext = true) }
                                     }
                                 }
@@ -804,14 +812,16 @@ class Ctecka(
                                 // Až ustálený návrat k prázdnému nebo dříve ukázanému textu ruší překlad.
                                 // Dva překrývající se titulky a jeden výpadek OCR nejsou nová replika.
                                 if (tracker.isSettled && !cekaNaTelefon) dialog.zrus()
-                                // na obrazovce je už jiný titulek → starý překlad hned schovej
-                                if (tracker.isChanging && picked.text.isNotEmpty() && shown) { hideAt = 0; hide() }
+                                // na obrazovce je už jiný titulek → starý překlad schovej, až se dá dočíst; ustálený stejný text odklad ruší
+                                if (tracker.isChanging && picked.text.isNotEmpty()) schovejPoZmene(now)
+                                else if (picked.text.isNotEmpty() && TextLogic.similar(picked.text, shownVeta)) schovatPoZmene = 0L
                             }
                         }
                     }
                 }
             }
             if (hideAt in 1..System.currentTimeMillis()) { hideAt = 0; hide() }
+            if (schovatPoZmene in 1..System.currentTimeMillis()) hide()
             val odpocinek = max(20L, INTERVAL_MS - (System.currentTimeMillis() - now))
             val pred = System.nanoTime()
             prevezDialog(odpocinek)
