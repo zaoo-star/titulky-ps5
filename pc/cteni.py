@@ -577,13 +577,20 @@ def mrizka_jasu(obraz, box, sloupcu, radku):
     return ven_
 
 
-def vzorky_jasu(sedy, l, t, r, b):
+def otisk_titulku(vyrez):
+    """Průměr všech tří kanálů v každém celém políčku 8×8 bez mezivýsledku pro každý pixel."""
+    h, w = vyrez.shape[:2]
+    bloky = vyrez[:h // 8 * 8, :w // 8 * 8].reshape(h // 8, 8, w // 8, 24)
+    return np.einsum("ijkl->ik", bloky, dtype=np.int32) / 192
+
+
+def vzorky_jasu(obraz, l, t, r, b):
     """Jasy z rámečku řádku jako PhoneScreen.samples (nejvýš 48 × 10 bodů)."""
-    h, w = sedy.shape
+    h, w = obraz.shape[:2]
     x0 = min(max(l, 0), w - 1); x1 = min(max(r, x0 + 1), w)
     y0 = min(max(t, 0), h - 1); y1 = min(max(b, y0 + 1), h)
     sx = max(1, (x1 - x0) // 48); sy = max(1, (y1 - y0) // 10)
-    return sedy[y0:y1:sy, x0:x1:sx].astype(np.int32).ravel()
+    return jas_bgr(obraz[y0:y1:sy, x0:x1:sx]).astype(np.int32).ravel()
 
 
 def pixely(obraz, box):
@@ -771,13 +778,62 @@ class CteniSZalohou:
         return self.zaloha(obraz, use_cls=use_cls, **kw)
 
 
+def sum_radku(text):
+    """Typické chyby při čtení bílých písmen přes barevné pozadí."""
+    return len(re.findall(r"[a-z][A-Z]|[a-zA-Z]\d|\d[a-zA-Z]|[!?;,][a-zA-Z]|[a-zA-Z]{13,}|"
+                          r"[a-z]{5,}['’](?:re|ve|ll)[a-z]{2,}|[^\x00-\x7f’“”…–—]", text))
+
+
+def cti_titulky(ocr, vyrez):
+    vysledek, _ = ocr(vyrez, use_cls=False, zvetseni=ZVETSENI_TITULKU)
+    if not vysledek or not isinstance(ocr, CteniSZalohou) or ocr.rychle is None:
+        return vysledek or []
+    h, w = vyrez.shape[:2]
+    oprava = list(vysledek)
+    for i, (box, text, _) in enumerate(vysledek):
+        x = [p[0] for p in box]
+        y = [p[1] for p in box]
+        vyska = max(y) - min(y)
+        posun = (min(x) + max(x) - w) / 2
+        konec = (len(vysledek) == 1 and w * .04 < posun < w * .14 and
+                 text[:1].islower() and text.endswith(('?', '!', '.')))
+        if abs(posun) > w * .14 or vyska < h * .04 or not (sum_radku(text) or konec):
+            continue
+        # Jen jeden podezřelý řádek za snímek. Zachovat původní polohu a barvu mluvčího.
+        okraj = max(6, int(vyska * .35))
+        x0 = max(0, int(w - max(x) if konec else min(x)) - okraj * 2)
+        y0 = max(0, int(min(y)) - okraj)
+        radek = vyrez[y0:int(max(y)) + okraj, x0:int(max(x)) + okraj]
+        if not radek.size:
+            continue
+        maska = np.where(radek.min(axis=2) > 175, 0, 255).astype(np.uint8)
+        try:
+            druhe, _ = ocr.rychle(np.repeat(maska[:, :, None], 3, axis=2), zvetseni=ZVETSENI_TITULKU)
+        except Exception:
+            break  # záložní čtení nesmí ztratit první výsledek
+        if druhe and len(druhe) == 1:
+            from difflib import SequenceMatcher
+            nove = druhe[0][1].strip()
+            if konec and nove.endswith(" " + text) and not sum_radku(nove):
+                novy_box = [[px + x0, py + y0] for px, py in druhe[0][0]]
+                if abs(novy_box[0][0] + novy_box[1][0] - w) < .05 * w:
+                    oprava[i] = (novy_box, nove, vysledek[i][2])
+                    break
+            podobnost = SequenceMatcher(None, text.lower(), nove.lower()).ratio()
+            if (podobnost >= .72 and sum_radku(nove) < sum_radku(text)
+                    and (':' not in text or ':' in nove)
+                    and re.findall(r'\d+', text) == re.findall(r'\d+', nove)):
+                oprava[i] = (box, nove, vysledek[i][2])
+        break
+    return [(b, re.sub(r"([!?;,])(?=[A-Za-z])", r"\1 ", t), j) for b, t, j in oprava]
+
+
 def cti_telefon(ocr, obraz, box, k_pevne=None):
     """Výřez kolem telefonu v plném rozlišení: řádky v bodech celého snímku se sklonem a vzorky jasu."""
     h, w = obraz.shape[:2]
     x0 = min(max(int(box[0] * w), 0), w - 1); x1 = min(max(int(box[2] * w), x0 + 8), w)
     y0 = min(max(int(box[1] * h), 0), h - 1); y1 = min(max(int(box[3] * h), y0 + 8), h)
     vyrez = obraz[y0:y1, x0:x1]
-    sedy = jas_bgr(obraz)
     # písmo v telefonu je malé (~20 bodů) a čtečka pak slepuje slova („askwhenIgoseeher“, 25. 11. 2026) –
     # výřez se čte zvětšený, souřadnice se pak vrátí zpět
     k = zvetseni_telefonu(vyrez.shape[0]) if k_pevne is None else k_pevne
@@ -793,7 +849,7 @@ def cti_telefon(ocr, obraz, box, k_pevne=None):
         l, t, r, b = int(min(xs)) + x0, int(min(ys)) + y0, int(max(xs)) + x0, int(max(ys)) + y0
         dx = float(ctyruhelnik[1][0] - ctyruhelnik[0][0]) / k
         sklon = float(ctyruhelnik[1][1] - ctyruhelnik[0][1]) / k / dx if dx > 8 else 0.0
-        vz = ",".join(str(int(v)) for v in vzorky_jasu(sedy, l, t, r, b))
+        vz = ",".join(str(int(v)) for v in vzorky_jasu(obraz, l, t, r, b))
         radky.append((l, t, r, b, "%.4f" % sklon, vz, velka(text.replace("\t", " ").replace("\n", " "))))
     return radky, w, h
 
@@ -1045,19 +1101,20 @@ def main():
                     zaznamnik.mozna(obraz)
                 h, w = obraz.shape[:2]
                 y0 = int(h * OBLAST_OD)
-                vyrez = obraz[y0:h]
+                # Windows vrací BGR s mezerou po čtvrtém kanálu. Sdílet souvislá data pro otisk i OCR.
+                vyrez = np.ascontiguousarray(obraz[y0:h])
                 # hrubý otisk výřezu: když se od minula nezměnil, číst znovu netřeba
                 # (průměr jasu po čtverečcích 8×8; stačí jediný změněný čtvereček – i jednoslovný
                 # titulek „Wait“ zabere jen zlomek výřezu a v průměru celé plochy by zanikl)
-                vh, vw = (vyrez.shape[0] // 8) * 8, (vyrez.shape[1] // 8) * 8
-                otisk = vyrez[:vh, :vw].mean(axis=2).reshape(vh // 8, 8, vw // 8, 8).mean(axis=(1, 3))
-                stejne = minule is not None and minule.shape == otisk.shape and np.abs(otisk - minule).max() < 6
-                minule = otisk
+                otisk = otisk_titulku(vyrez)
+                stejne = minule is not None and minule.shape == otisk.shape and otisk.size and np.abs(otisk - minule).max() < 6
                 if stejne and not vynutit:
                     ven("STEJNE")
                     continue
+                # Porovnávat s posledním přečteným obrazem, jinak postupné prolínání unikne.
+                minule = otisk
                 t0 = time.time()
-                vysledek, _ = ocr(np.ascontiguousarray(vyrez), use_cls=False, zvetseni=ZVETSENI_TITULKU)
+                vysledek = cti_titulky(ocr, vyrez)
                 ms = int((time.time() - t0) * 1000)
                 radky = []
                 for ctyruhelnik, text, jistota in (vysledek or []):

@@ -475,21 +475,24 @@ class Ctecka(
         val deeplStav = java.util.concurrent.atomic.AtomicReference<Pair<Long?, Deepl.Problem?>?>(null)
         // předchozí repliky rozhovoru pro DeepL (věta rozdělená do dvou titulků, slang) – jen titulky, ne úkol a menu
         val deeplKontext = cz.recaption.core.DeeplContext()
+        val onlinePamet = PametDavky()
         fun translateSegments(text: String, jenZPameti: Boolean = false, kontext: Boolean = false): List<Segment>? {
             val parts = TextLogic.segments(text).let { if (profil.prompts) TextLogic.markPrompt(it) else it }
             val bodies = parts.map { TextLogic.normalizeCase(it.body) }
             val quick = bodies.map { QuickWords.lookup(jazyk, it) }
             val ask = bodies.indices.filter { quick[it] == null && slovnik.sentence(TextLogic.forTranslator(bodies[it])) == null }
             val pouzitDeepl = deepl && !deeplJenTelefon && ask.isNotEmpty()
-            if (jenZPameti && pouzitDeepl) return null
             val online = if (pouzitDeepl) {
                 val t0 = System.currentTimeMillis()
                 val k = if (kontext) deeplKontext.before(TextLogic.forTranslator(bodies.joinToString(" ")), t0) else null
-                DeeplPc.preloz(lang, ask.map { TextLogic.forTranslator(bodies[it]) }, slovnik, k)?.also {
-                    deeplStav.set((System.currentTimeMillis() - t0) to null)
-                } ?: run {
-                    deeplStav.set(null to DeeplPc.backoff.lastProblem); null
-                }
+                val zdroje = ask.map { TextLogic.forTranslator(bodies[it]) }
+                onlinePamet.najdi(zdroje, k) ?: if (jenZPameti) return null else
+                    DeeplPc.preloz(lang, zdroje, slovnik, k)?.also {
+                        onlinePamet.uloz(zdroje, k, it)
+                        deeplStav.set((System.currentTimeMillis() - t0) to null)
+                    } ?: run {
+                        deeplStav.set(null to DeeplPc.backoff.lastProblem); null
+                    }
             } else null
             val result = ArrayList<Segment>()
             parts.forEachIndexed { i, s ->
@@ -688,6 +691,7 @@ class Ctecka(
                 dialog.zrus()
                 noveOkno = null
                 helper.window(o)
+                deeplKontext.reset()
                 oknoTel.set(o)
                 hideAt = 0; hide(); tracker.reset(); lastError = ""
                 if (o != CEKA_NA_OKNO) hlas("Čtu okno „$o“.")
@@ -729,7 +733,11 @@ class Ctecka(
                 continue
             }
             val demoText = if (demo) DemoGame.subtitleAt(now - start) else null
-            val r = helper.read(force = cekaNaTelefon || !tracker.isSettled, demoText = demoText)
+            val vynutit = cekaNaTelefon || !tracker.isSettled
+            val r = dialog.cti({ helper.read(force = vynutit, demoText = demoText) }) { veta, all ->
+                if (all != null) ukazDialog(veta, all)
+            }
+            if (konec || noveOkno != null) continue
             cteniPriTelefonu = System.currentTimeMillis()
             // menu hry otevřené → jeho překlad vedle menu, titulky se nečtou
             if (r !is Helper.Read.Error && menu(now)) {
@@ -775,9 +783,10 @@ class Ctecka(
                     if (lastError.isNotEmpty()) { lastError = ""; hlas("obraz je zpět (${r.w}×${r.h})") }
                     stav = stav.copy(faze = Stav.Faze.BEZI, chyba = "", ms = r.ms)
                     // Stejné hranice jako v aplikaci pro Android TV (TranslatorService.process).
-                    val foreign = TextLogic.looksForeign(radky.joinToString("\n") { it.text })
-                    val picked = if (foreign) Picked("", 0) else TextLogic.assemble(
-                        toBlocks(radky),
+                    val ciste = radkyDialogu(radky)
+                    val foreign = radky.isNotEmpty() && ciste.isEmpty()
+                    val vyber = if (foreign) Picked("", 0) else TextLogic.assemble(
+                        toBlocks(ciste),
                         minLineHeight = (r.h * 0.013f).toInt(),
                         subtitlesOnly = true,
                         screenCenterX = r.w / 2 - r.x0,
@@ -789,6 +798,8 @@ class Ctecka(
                         // úkol jen ve spodních 14 % obrazu (v GTA je vždy úplně dole, pod titulky)
                         objectiveMinTop = if (profil.prompts) (r.h * UKOL_ZONA).toInt() - r.y0 else -1,
                     )
+                    val picked = if (profil.id == "gta6" && napisVeScene(vyber, r.y0, r.h))
+                        vyber.copy(text = "", lineCount = 0, top = -1) else vyber
                     if (profil.prompts && !foreign) ukolZeCteni(picked.objective, r)
                     if (zapisovac != null) {
                         val read = r.lines.joinToString(" ; ") { "[${r.x0 + it.left},${r.y0 + it.top}-${r.x0 + it.right},${r.y0 + it.bottom}] ${it.text}" }
@@ -816,7 +827,7 @@ class Ctecka(
                             is SubtitleTracker.Action.Show -> {
                                 if (dialog.text != action.text) {
                                     barvaJmena(r, action.text)
-                                    val hotovo = translateSegments(action.text, jenZPameti = true)
+                                    val hotovo = translateSegments(action.text, jenZPameti = true, kontext = true)
                                     if (hotovo != null) {
                                         dialog.zrus()
                                         ukazDialog(action.text, hotovo)
