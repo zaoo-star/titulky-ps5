@@ -11,6 +11,32 @@ import numpy as np
 import cteni
 
 
+def zkouska_opravy(puvodni, druhe):
+    pokusy = []
+    def cti(obraz, **kwargs):
+        pokusy.append(obraz.shape)
+        t = puvodni if len(pokusy) == 1 else druhe
+        return [([[20, 20], [180, 20], [180, 42], [20, 42]], t, 1.0)], None
+    ctecka = cteni.CteniSZalohou(cti, None)
+    vysledek = cteni.cti_titulky(ctecka, np.zeros((80, 200, 3), dtype=np.uint8))
+    return vysledek[0][1], len(pokusy)
+
+
+assert zkouska_opravy("Wait for me!", "") == ("Wait for me!", 1)
+assert zkouska_opravy("Where are yoWgoingktonight?", "Where are you going tonight?") == ("Where are you going tonight?", 2)
+assert zkouska_opravy("Meet us at Gate12", "Meet us at Gate 13") == ("Meet us at Gate12", 2)
+assert zkouska_opravy("Worker: Excuseqme!tStop!", "Excuse me! Stop!")[0].startswith("Worker:")
+
+# Stejné průměry jako původní výpočet i u lichých rozměrů a výřezu s mezerami v paměti.
+obraz = np.random.default_rng(42).integers(0, 256, (117, 207, 3), dtype=np.uint8)[:, 4:205]
+stary = obraz[:112, :200].mean(axis=2).reshape(14, 8, 25, 8).mean(axis=(1, 3))
+np.testing.assert_allclose(cteni.otisk_titulku(obraz), stary, atol=1e-10)
+assert cteni.otisk_titulku(obraz[:4]).size == 0
+for box in [(0, 0, 201, 117), (10, 4, 190, 32), (-5, 101, 220, 133)]:
+    np.testing.assert_array_equal(cteni.vzorky_jasu(obraz, *box),
+                                  cteni.vzorky_jasu(cteni.jas_bgr(obraz), *box))
+
+
 def hrana(ctyruhelnik):
     l = min(p[0] for p in ctyruhelnik); r = max(p[0] for p in ctyruhelnik)
     t = min(p[1] for p in ctyruhelnik); b = max(p[1] for p in ctyruhelnik)

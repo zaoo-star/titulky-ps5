@@ -51,13 +51,14 @@ if hlava[0] != "OK":
     sys.exit(1)
 precteno = [radek().split("\t")[-1] for _ in range(int(hlava[1]))]
 print("přečteno:", precteno)
-if "GOING" not in " ".join(precteno).upper():
+vstup = " ".join(precteno)
+if not all(slovo in vstup.upper().split() for slovo in ("WHERE", "ARE", "YOU", "GOING")):
     print("CHYBA: věta se nepřečetla")
     if zaznam:
         time.sleep(1.5)
     sys.exit(1)
 
-posli("PRELOZ\t" + VETA)
+posli("PRELOZ\t" + vstup)
 preklad = radek().split("\t")
 print("překlad:", preklad)
 if preklad[0] != "OK" or len(preklad) < 2 or not preklad[1].strip():
@@ -72,7 +73,7 @@ if p.wait(timeout=15) != 0:
 # Skutečná PC čtečka posílá dialog do samostatného procesu bez OCR.
 samostatny = subprocess.run(
     [python, cteni, "--model", model, "--jazyk", "cs", "--jen-preklad"],
-    input="PRELOZ\t" + VETA + "\n", capture_output=True, text=True, encoding="utf-8", timeout=120,
+    input="PRELOZ\t" + vstup + "\n", capture_output=True, text=True, encoding="utf-8", timeout=120,
 )
 if samostatny.returncode or samostatny.stdout.splitlines() != ["PRIPRAVENO", "OK\t" + preklad[1]]:
     sys.exit("CHYBA: samostatný překladač: " + samostatny.stdout + samostatny.stderr)

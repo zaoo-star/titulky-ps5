@@ -34,15 +34,16 @@ internal object AktualizacePc {
         thread(name = "aktualizace PC", isDaemon = true) {
             val kod = javaClass.getResourceAsStream("/aktualizace_pc.py")?.bufferedReader()?.use { it.readText() } ?: return@thread
             while (true) {
-                runCatching {
+                val uspech = runCatching {
                     val p = ProcessBuilder(Nastroje.pribaleny.absolutePath, "-I", "-X", "utf8", "-", cache.absolutePath, build!!)
                         .redirectErrorStream(true).start()
                     p.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(kod) }
                     val vystup = p.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }.trim()
                     if (p.waitFor() == 0 && vystup == "READY") zapis("Nová verze je připravená. Spustí se při příštím otevření programu.")
                     else if (p.exitValue() != 0) zapis("Aktualizaci se nepodařilo připravit. Kontrola se zopakuje.")
-                }.onFailure { zapis("Kontrola aktualizací se nezdařila.") }
-                Thread.sleep(6 * 60 * 60 * 1000L)
+                    p.exitValue() == 0
+                }.onFailure { zapis("Kontrola aktualizací se nezdařila.") }.getOrDefault(false)
+                Thread.sleep(if (uspech) 6 * 60 * 60 * 1000L else 15 * 60 * 1000L)
             }
         }
     }

@@ -287,6 +287,7 @@ class Ctecka(
     private val pokyny: Boolean = true,
     private val ukol: Boolean = true,
     private val menu: Boolean = false,
+    private val celyObraz: Boolean = false,
     /** Aktuální vzhled pruhu – posílá se i do TV (mění se za běhu). */
     private val vzhled: () -> Vzhled = { Vzhled() },
     /** Předčítání překladu v TV: 0 = ne, jinak rychlost hlasu v % (mění se za běhu). */
@@ -352,7 +353,7 @@ class Ctecka(
                 (if (deepl) " Překlad DeepL online + offline." else " Překlad offline."))
             stav = Stav(Stav.Faze.BEZI)
             // telefon ve hře se čte ve vlastním pomocníkovi a vlákně – titulky na jeho čtení (s DeepL i pár sekund) nečekají
-            if (sender != null && !demo && GameProfiles.of(hra).phoneSpots.isNotEmpty()) telHelper = try {
+            if (sender != null && !demo && !celyObraz && GameProfiles.of(hra).phoneSpots.isNotEmpty()) telHelper = try {
                 Helper(python, pomocnik, model.path, jazyk, okno, null, null, vedlejsi = true)
             } catch (e: Throwable) { hlas("telefon: pomocník se nespustil (${e.message})"); null }
             dialogHelper = Helper(python, pomocnik, model.path, jazyk, "", null, null, jenPreklad = true)
@@ -474,21 +475,24 @@ class Ctecka(
         val deeplStav = java.util.concurrent.atomic.AtomicReference<Pair<Long?, Deepl.Problem?>?>(null)
         // předchozí repliky rozhovoru pro DeepL (věta rozdělená do dvou titulků, slang) – jen titulky, ne úkol a menu
         val deeplKontext = cz.recaption.core.DeeplContext()
+        val onlinePamet = PametDavky()
         fun translateSegments(text: String, jenZPameti: Boolean = false, kontext: Boolean = false): List<Segment>? {
             val parts = TextLogic.segments(text).let { if (profil.prompts) TextLogic.markPrompt(it) else it }
             val bodies = parts.map { TextLogic.normalizeCase(it.body) }
             val quick = bodies.map { QuickWords.lookup(jazyk, it) }
             val ask = bodies.indices.filter { quick[it] == null && slovnik.sentence(TextLogic.forTranslator(bodies[it])) == null }
             val pouzitDeepl = deepl && !deeplJenTelefon && ask.isNotEmpty()
-            if (jenZPameti && pouzitDeepl) return null
             val online = if (pouzitDeepl) {
                 val t0 = System.currentTimeMillis()
                 val k = if (kontext) deeplKontext.before(TextLogic.forTranslator(bodies.joinToString(" ")), t0) else null
-                DeeplPc.preloz(lang, ask.map { TextLogic.forTranslator(bodies[it]) }, slovnik, k)?.also {
-                    deeplStav.set((System.currentTimeMillis() - t0) to null)
-                } ?: run {
-                    deeplStav.set(null to DeeplPc.backoff.lastProblem); null
-                }
+                val zdroje = ask.map { TextLogic.forTranslator(bodies[it]) }
+                onlinePamet.najdi(zdroje, k) ?: if (jenZPameti) return null else
+                    DeeplPc.preloz(lang, zdroje, slovnik, k)?.also {
+                        onlinePamet.uloz(zdroje, k, it)
+                        deeplStav.set((System.currentTimeMillis() - t0) to null)
+                    } ?: run {
+                        deeplStav.set(null to DeeplPc.backoff.lastProblem); null
+                    }
             } else null
             val result = ArrayList<Segment>()
             parts.forEachIndexed { i, s ->
@@ -529,10 +533,15 @@ class Ctecka(
         // telefon ve hře (GTA VI): čte se jen pro TV – panel s překladem kreslí aplikace v TV; vlastní vlákno a pomocník
         fun prelozTelefon(h: Helper, texty: List<String>, mluvci: List<String?>): List<String> {
             val tela = texty.map { TextLogic.normalizeCase(it) }
-            val online = if (deepl && tela.isNotEmpty()) DeeplPc.preloz(lang, tela.map { TextLogic.forTranslator(it) }, slovnik) else null
+            val zname = tela.associateWith { QuickWords.lookup(jazyk, it) }
+            val chybi = if (deepl && !(celyObraz && deeplJenTelefon)) tela.distinct().filter { zname[it] == null } else emptyList()
+            val online = chybi.chunked(50).flatMap { davka ->
+                val vysledky = DeeplPc.preloz(lang, davka.map { TextLogic.forTranslator(it) }, slovnik)
+                davka.zip(vysledky.orEmpty())
+            }.toMap()
             return tela.indices.map { i ->
                 val body = tela[i]
-                val raw = QuickWords.lookup(jazyk, body) ?: online?.getOrNull(i)?.let { Natural.fix(lang, body, it) }
+                val raw = zname[body] ?: online[body]?.let { Natural.fix(lang, body, it) }
                     ?: prelozOffline(h, TextLogic.forTranslator(body)) ?: return@map texty[i]
                 TextLogic.finishTranslation(body, slovnik.genders(lang, body, raw, mluvci.getOrNull(i)))
             }
@@ -542,6 +551,8 @@ class Ctecka(
         fun telefonPryc() { telefon?.schovejPozdeji() }
         val menuPc = if (telefon != null && telHelper != null) MenuPc(profil, { t, m -> prelozTelefon(telHelper, t, m) },
             { m -> zapis(m); log(m) }).takeIf { it.zapnuto } else null
+        val obraz = if (celyObraz && !demo && sender != null)
+            MenuPc(profil, { t, m -> prelozTelefon(dialogHelper, t, m) }, {}, celyObraz = true) else null
         val oknoTel = java.util.concurrent.atomic.AtomicReference<String?>(null)
         val telVlakno = if (telefon != null && telHelper != null && sender != null) kotlin.concurrent.thread(name = "telefon", isDaemon = true) {
             while (!konec) {
@@ -680,6 +691,7 @@ class Ctecka(
                 dialog.zrus()
                 noveOkno = null
                 helper.window(o)
+                deeplKontext.reset()
                 oknoTel.set(o)
                 hideAt = 0; hide(); tracker.reset(); lastError = ""
                 if (o != CEKA_NA_OKNO) hlas("Čtu okno „$o“.")
@@ -696,6 +708,20 @@ class Ctecka(
                     pad = v.okraj, colorIndex = Nastaveni.BARVY.indexOfFirst { it.second == (v.barva.rgb and 0xFFFFFF) }.coerceAtLeast(0),
                     reading = cteniRezim))
                 if (now - statusAt > 2000) { statusAt = now; sender.sendStatus(TvSender.statusMessage(stavTv())) }
+                if (obraz != null) {
+                    if (sender.connected == 0) {
+                        obraz.schovej { sender.sendPhone(it) }
+                        stav = stav.copy(faze = Stav.Faze.BEZI, chyba = "", ms = 0)
+                    } else if (helper.snimek()) {
+                        obraz.tick(now, helper) { sender.sendPhone(it) }
+                        stav = stav.copy(faze = Stav.Faze.BEZI, chyba = "", ms = System.currentTimeMillis() - now)
+                    } else {
+                        obraz.schovej { sender.sendPhone(it) }
+                        stav = stav.copy(faze = Stav.Faze.BEZ_OKNA, chyba = "Čekám na obraz hry.")
+                    }
+                    Thread.sleep(max(20L, 250L - (System.currentTimeMillis() - now)))
+                    continue
+                }
             }
             // otevřený telefon ve hře: titulky se čtou jen 3 s po minulém čtení – jinak čtení spodní třetiny (bubliny telefonu)
             // a čtení telefonu běží souběžně a dělí se o procesor (záznam majitele 26. 11. 2026: telefon 5–10 s místo ~1 s)
@@ -707,7 +733,11 @@ class Ctecka(
                 continue
             }
             val demoText = if (demo) DemoGame.subtitleAt(now - start) else null
-            val r = helper.read(force = cekaNaTelefon || !tracker.isSettled, demoText = demoText)
+            val vynutit = cekaNaTelefon || !tracker.isSettled
+            val r = dialog.cti({ helper.read(force = vynutit, demoText = demoText) }) { veta, all ->
+                if (all != null) ukazDialog(veta, all)
+            }
+            if (konec || noveOkno != null) continue
             cteniPriTelefonu = System.currentTimeMillis()
             // menu hry otevřené → jeho překlad vedle menu, titulky se nečtou
             if (r !is Helper.Read.Error && menu(now)) {
@@ -753,9 +783,10 @@ class Ctecka(
                     if (lastError.isNotEmpty()) { lastError = ""; hlas("obraz je zpět (${r.w}×${r.h})") }
                     stav = stav.copy(faze = Stav.Faze.BEZI, chyba = "", ms = r.ms)
                     // Stejné hranice jako v aplikaci pro Android TV (TranslatorService.process).
-                    val foreign = TextLogic.looksForeign(radky.joinToString("\n") { it.text })
-                    val picked = if (foreign) Picked("", 0) else TextLogic.assemble(
-                        toBlocks(radky),
+                    val ciste = radkyDialogu(radky)
+                    val foreign = radky.isNotEmpty() && ciste.isEmpty()
+                    val vyber = if (foreign) Picked("", 0) else TextLogic.assemble(
+                        toBlocks(ciste),
                         minLineHeight = (r.h * 0.013f).toInt(),
                         subtitlesOnly = true,
                         screenCenterX = r.w / 2 - r.x0,
@@ -767,6 +798,8 @@ class Ctecka(
                         // úkol jen ve spodních 14 % obrazu (v GTA je vždy úplně dole, pod titulky)
                         objectiveMinTop = if (profil.prompts) (r.h * UKOL_ZONA).toInt() - r.y0 else -1,
                     )
+                    val picked = if (profil.id == "gta6" && napisVeScene(vyber, r.y0, r.h))
+                        vyber.copy(text = "", lineCount = 0, top = -1) else vyber
                     if (profil.prompts && !foreign) ukolZeCteni(picked.objective, r)
                     if (zapisovac != null) {
                         val read = r.lines.joinToString(" ; ") { "[${r.x0 + it.left},${r.y0 + it.top}-${r.x0 + it.right},${r.y0 + it.bottom}] ${it.text}" }
@@ -794,7 +827,7 @@ class Ctecka(
                             is SubtitleTracker.Action.Show -> {
                                 if (dialog.text != action.text) {
                                     barvaJmena(r, action.text)
-                                    val hotovo = translateSegments(action.text, jenZPameti = true)
+                                    val hotovo = translateSegments(action.text, jenZPameti = true, kontext = true)
                                     if (hotovo != null) {
                                         dialog.zrus()
                                         ukazDialog(action.text, hotovo)

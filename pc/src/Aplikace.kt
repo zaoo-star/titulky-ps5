@@ -1034,6 +1034,7 @@ private class Aplikace {
             pokyny = nast.pokyny,
             ukol = nast.ukol,
             menu = nast.menuHry,
+            celyObraz = nast.celyObraz && vystup == "tv",
             vzhled = { pruh.vzhled },
             hlas = { nast.hlas },
             zmenaZTv = ::zmenaZTv,
@@ -1144,6 +1145,9 @@ private class Aplikace {
             nast.hra = profily[it].id; podleHry(); restart()
         })
         hra.add(rRada)
+        hra.add(volba("Celý obraz místo titulků (Jen TV)", anoNe, { if (nast.celyObraz) 0 else 1 }) {
+            nast.celyObraz = it == 0; restart()
+        })
         hra.add(rPokyny)
         hra.add(rMenu)
         hra.add(rUkol)
