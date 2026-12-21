@@ -12,11 +12,13 @@ repositories { mavenCentral() }
 // JNA: pruh na obrazovce potřebuje od Windows polohu okna hry a průchod myši skrz pruh
 // zxing: čtvereček (QR kód) se stránkou pro telefon při spárování s PS5 (stejná knihovna jako v aplikaci)
 dependencies {
+    testImplementation(kotlin("test"))
     implementation("net.java.dev.jna:jna-platform:5.14.0")
     implementation("com.google.zxing:core:3.5.3")
 }
 kotlin {
     jvmToolchain(17)
+    sourceSets["test"].kotlin.srcDir("tests")
     sourceSets["main"].kotlin.srcDirs(rootDir.resolve("../app/src/main/java/cz/recaption/core"), "src")
 }
 application { mainClass.set("cz.recaption.pc.MainKt") }

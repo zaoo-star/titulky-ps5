@@ -15,8 +15,17 @@ internal class MenuPc(
     private val profil: GameProfile,
     private val preloz: (texty: List<String>, mluvci: List<String?>) -> List<String>,
     private val log: (String) -> Unit,
+    private val celyObraz: Boolean = false,
 ) {
-    val zapnuto = profil.id == "gta6"
+    val zapnuto = celyObraz || profil.id == "gta6"
+    private var posledniOcr = 0L
+
+    fun schovej(send: (String) -> Unit) {
+        if (shown) send(TvSender.PHONE_HIDE)
+        shown = false
+        key = ""
+        grid = null
+    }
     private var checkAt = 0L
     private var key = ""
     private var grid: IntArray? = null
@@ -27,28 +36,31 @@ internal class MenuPc(
         private set
 
     fun tick(now: Long, helper: PhoneHelper, send: (String) -> Unit) {
-        if (!zapnuto || now - checkAt < (if (shown) 700 else 1500)) return
+        if (!zapnuto || now - checkAt < (if (celyObraz) 250 else if (shown) 700 else 1500)) return
         checkAt = now
-        val horni = helper.telefon(floatArrayOf(0.2f, 0f, 0.8f, 0.12f), 1f) ?: return
-        val zalozek = horni.lines.count { (l, _) -> jednoduse(l.text) in ZALOZKY }
-        if (zalozek < 2) {
-            if (shown) { shown = false; key = ""; send(TvSender.PHONE_HIDE); log("MENU schovano") }
-            return
+        if (!celyObraz) {
+            val horni = helper.telefon(floatArrayOf(0.2f, 0f, 0.8f, 0.12f), 1f) ?: return
+            if (horni.lines.count { (l, _) -> jednoduse(l.text) in ZALOZKY } < 2) {
+                schovej(send)
+                return
+            }
         }
         // obsah beze změny (otisk jasu celé obrazovky) → znovu nečíst: celé čtení obrazovky je drahé a brzdilo titulky
-        val g = helper.mrizka(floatArrayOf(0f, 0.1f, 1f, 0.95f), 12, 10)
-        val prev = grid
-        grid = g
-        if (shown && g != null && !cz.recaption.core.PhoneScreen.changed(prev, g, 8)) return
+        val g = helper.mrizka(floatArrayOf(0f, 0f, 1f, 1f), 24, 16)
+        // Drobné změny textu mohou uniknout mřížce.
+        if (now - posledniOcr < 2000 && !cz.recaption.core.PhoneScreen.changed(grid, g, 8)) return
         val cele = helper.telefon(floatArrayOf(0f, 0f, 1f, 1f), 1f) ?: return
+        grid = g
+        posledniOcr = now
         val w = cele.w.toFloat(); val h = cele.h.toFloat()
         val radky = cele.lines.map { it.first }.filter { l ->
-            jednoduse(l.text) !in ZALOZKY && l.top > h * 0.09f && l.text.count { it.isLetter() } >= 2 &&
-                !(l.left > w * 0.8f && l.top > h * 0.88f) && jednoduse(l.text) !in TLACITKA
+            l.text.count { it.isLetter() } >= 2 && (celyObraz ||
+                (jednoduse(l.text) !in ZALOZKY && l.top > h * 0.09f &&
+                !(l.left > w * 0.8f && l.top > h * 0.88f) && jednoduse(l.text) !in TLACITKA))
         }
         val odstavce = seskup(radky, w, h).map { (t, b) -> (stejne[jednoduse(t)] ?: t.also { stejne[jednoduse(t)] = it }) to b }
         // klíč jen z písmen: čtečka střídá „Help Text“ / „HelpText“ – jinak by se tentýž obsah překládal a posílal pořád dokola
-        val k = odstavce.joinToString("|") { jednoduse(it.first) }
+        val k = odstavce.joinToString("|") { (t, b) -> jednoduse(t) + ":" + b.joinToString { (it * 200).toInt().toString() } }
         if (k == key && shown) return
         key = k
         if (odstavce.isEmpty()) {
@@ -57,6 +69,8 @@ internal class MenuPc(
         }
         val chybi = odstavce.map { it.first }.filter { it !in words && pevne(it) == null }.distinct()
         if (chybi.isNotEmpty()) {
+            if (words.size > 2000) words.keys.retainAll(odstavce.map { it.first }.toSet())
+            if (stejne.size > 2000) stejne.clear()
             val out = try { preloz(chybi, chybi.map { null }) } catch (_: Exception) { chybi }
             chybi.forEachIndexed { i, t -> words[t] = out.getOrNull(i) ?: t }
         }
@@ -126,7 +140,7 @@ internal class MenuPc(
     private companion object {
         /** Kolik kousků přes text TV ukáže (`SubtitleOverlay.showPhoneOver`). */
         const val MAX_KUSU = 10
-        fun jednoduse(t: String) = t.lowercase().filter { it.isLetter() }
+        fun jednoduse(t: String) = t.lowercase().filter { it.isLetterOrDigit() }
         val PEVNE = mapOf("all" to "Vše", "dialogue" to "Dialogy", "helptext" to "Nápověda", "objectivetext" to "Úkoly",
             "map" to "Mapa", "brief" to "Přehled", "progress" to "Postup", "stats" to "Statistiky", "settings" to "Nastavení",
             "norecententriestodisplayhere" to "Žádné nedávné záznamy", "missions" to "Mise", "activities" to "Aktivity",

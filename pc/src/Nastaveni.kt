@@ -120,6 +120,7 @@ class Nastaveni(private val soubor: File = File(Nastroje.slozka, "aplikace.prope
         get() = GameScope.resolve(stareTexty, text("ukolVolba", "false") == "true", text("ukol", "true") == "true")
         set(v) { p.setProperty("ukolVolba", "true"); nastav("ukol", v) }
     /** Překlad menu hry (GTA VI) – výchozí vypnuto. */
+    var celyObraz: Boolean get() = text("celyObraz", "false") == "true"; set(v) = nastav("celyObraz", v)
     var menuHry: Boolean
         get() = GameScope.resolve(stareTexty, text("menuVolba", "false") == "true", text("menuHry", "false") == "true")
         set(v) { p.setProperty("menuVolba", "true"); nastav("menuHry", v) }

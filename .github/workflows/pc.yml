@@ -45,7 +45,7 @@ jobs:
 
       - name: Sestavit Titulky PS5 pro PC
         shell: pwsh
-        run: .\gradlew.bat -p pc installDist --console=plain
+        run: .\gradlew.bat -p pc test installDist --console=plain
 
       - name: Okno aplikace se vším (Java uvnitř)
         shell: pwsh

@@ -167,6 +167,21 @@ zapnutí se ukáže krátký popis v dialogu.
 
 Ověřeno jen překladem kódu; spojení, zvuk, okno a čtení na skutečném PC s PS5 a TV ověří majitel.
 
+### Překlad celého obrazu
+
+V části **Hra** zapni **Celý obraz místo titulků (Jen TV)**. Funguje i bez profilu hry.
+V režimu čtečky pro TV se výstup nastaví automaticky. V běžném režimu vyber **Jen TV**.
+Volba nahrazuje titulkový pruh a zvláštní čtení telefonu ve hře. V ukázce se nepoužívá.
+Pro běžné titulky ji zase vypni.
+
+Čtečka hledá text i u okrajů obrazu. Vynechá řádky s méně než dvěma písmeny.
+TV zobrazí nejvýše deset oblastí, proto se sousední odstavce mohou spojit.
+Při zapnutém DeepL může čtečka odeslat k překladu i text chatu nebo oznámení.
+Pro místní překlad celého obrazu nastav DeepL na **Ne** nebo **Jen telefon**.
+
+Balíček pro Windows kontroluje aktualizace při spuštění a každých šest hodin.
+Po chybě kontrolu zopakuje za 15 minut. Připravenou verzi spustí při dalším otevření.
+
 ## Mac
 
 Stejné okno, čtení i překlad; jiné je jen to, na co se ptá systém (`src/Mac.kt`, funkce pro Windows na Macu
